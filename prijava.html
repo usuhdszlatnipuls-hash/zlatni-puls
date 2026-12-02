@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="hr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f2f6b">
+<title>Zlatni puls – prijava na aktivnosti</title>
+<meta name="description" content="Prijava na besplatne aktivnosti projekta Zlatni puls – Dugo Selo, Brckovljani, Rugvica">
+<style>
+:root{--pl:#0f2f6b;--zl:#c9a227;--zl2:#fff6d8;--sv:#f4f6fb;--tx:#1d2433;--mu:#5d6678;--ok:#1f7a3a;--bad:#a3261b;--rub:#d9deea}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font-family:"Segoe UI",Roboto,Arial,sans-serif;background:var(--sv);color:var(--tx);font-size:18px;line-height:1.45}
+header{background:var(--pl);color:#fff;padding:14px 16px;display:flex;gap:12px;align-items:center}
+header img{width:58px;height:58px;border-radius:50%;background:#fff;object-fit:contain}
+header h1{margin:0;font-size:22px}
+header p{margin:2px 0 0;font-size:15px;opacity:.9}
+main{max-width:760px;margin:0 auto;padding:14px 16px 40px}
+.card{background:#fff;border:1px solid var(--rub);border-radius:14px;padding:16px;margin:0 0 14px}
+h2{font-size:20px;margin:0 0 10px;color:var(--pl)}
+.seg{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.seg button{font:inherit;font-size:16px;padding:10px 14px;border-radius:999px;border:2px solid var(--pl);background:#fff;color:var(--pl);cursor:pointer}
+.seg button.on{background:var(--pl);color:#fff}
+.mj{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px}
+.mj b{font-size:19px;text-transform:capitalize}
+.mj button{font:inherit;font-size:22px;width:48px;height:48px;border-radius:12px;border:1px solid var(--rub);background:#fff;cursor:pointer}
+.mj button:disabled{opacity:.3}
+.dan{margin:14px 0 6px;font-weight:700;color:var(--pl);border-bottom:2px solid var(--zl);padding-bottom:3px}
+label.t{display:flex;gap:12px;align-items:flex-start;padding:12px;border:1px solid var(--rub);border-radius:12px;margin:0 0 8px;cursor:pointer;background:#fff}
+label.t input{width:26px;height:26px;flex:0 0 auto;margin-top:2px;accent-color:var(--pl)}
+label.t.on{background:var(--zl2);border-color:var(--zl)}
+.t .v{font-weight:700}
+.t .m{color:var(--mu);font-size:15px}
+.polje{display:block;margin:10px 0 4px;font-weight:600}
+input.u{width:100%;font:inherit;padding:12px;border:1px solid #b9c1d3;border-radius:10px}
+.priv{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--mu);margin-top:12px}
+.priv input{width:24px;height:24px;flex:0 0 auto}
+.gumb{display:block;width:100%;font:inherit;font-size:20px;font-weight:700;padding:16px;border:0;border-radius:14px;background:var(--zl);color:#1b1b1b;cursor:pointer;margin-top:14px}
+.gumb:disabled{opacity:.5}
+.ob{padding:12px 14px;border-radius:12px;margin:10px 0;font-size:16px}
+.ob.ok{background:#e5f4ea;color:var(--ok)}
+.ob.bad{background:#fbe7e5;color:var(--bad)}
+.mu{color:var(--mu);font-size:15px}
+.prazno{color:var(--mu);padding:14px 0}
+footer{max-width:760px;margin:0 auto;padding:0 16px 30px;text-align:center}
+footer img{width:100%;max-width:620px}
+footer p{font-size:12px;color:var(--mu)}
+.vrh{position:sticky;bottom:0;background:linear-gradient(transparent,var(--sv) 30%);padding-top:14px}
+</style>
+</head>
+<body>
+<header>
+  <img src="logo.jpg" alt="Zlatni puls">
+  <div><h1>Zlatni puls</h1><p>Prijava na besplatne aktivnosti za umirovljenike i osobe 55+</p></div>
+</header>
+<main>
+  <div id="gotovo"></div>
+  <div id="obrazac">
+    <section class="card">
+      <h2>1. Odaberite aktivnosti</h2>
+      <div class="seg" id="lok"></div>
+      <div class="mj"><button id="mPrev" aria-label="Prethodni mjesec">‹</button><b id="mNaziv"></b><button id="mNext" aria-label="Sljedeći mjesec">›</button></div>
+      <div id="lista"><p class="prazno">Učitavam aktivnosti…</p></div>
+    </section>
+    <section class="card">
+      <h2>2. Vaši podaci</h2>
+      <label class="polje" for="ime">Ime</label><input class="u" id="ime" autocomplete="given-name" autocapitalize="words">
+      <label class="polje" for="prezime">Prezime</label><input class="u" id="prezime" autocomplete="family-name" autocapitalize="words">
+      <label class="polje" for="tel">Broj telefona</label><input class="u" id="tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="npr. 091 234 5678">
+      <label class="priv"><input type="checkbox" id="privola"><span>Suglasan/suglasna sam da Udruga sindikata umirovljenika Hrvatske Dugo Selo moje podatke koristi za prijavu i obavještavanje o aktivnostima projekta Zlatni puls (SF.3.4.08.06.0086), sukladno Općoj uredbi o zaštiti podataka.</span></label>
+    </section>
+    <div class="vrh"><button class="gumb" id="posalji" disabled>Prijavi se (odabrano: 0)</button></div>
+    <div id="poruka"></div>
+  </div>
+</main>
+<footer>
+  <img src="traka.png" alt="Sufinancira Europska unija – Europski socijalni fond plus">
+  <p>Projekt sufinancira Europska unija iz Europskog socijalnog fonda plus. Izneseni stavovi i mišljenja samo su autorova i ne odražavaju nužno službena stajališta Europske unije ili Europske komisije. Ni Europska unija niti Europska komisija ne mogu se smatrati odgovornima za njih.</p>
+</footer>
+<script>
+'use strict';
+var API = 'https://script.google.com/macros/s/AKfycbyUahO7O0MixWtYLvS1OXn2kDxA851wEyOKpWfbaOeFAOYikCLqAqxN4ONmwSMLZz7bOw/exec';
+var MJ = ['siječanj', 'veljača', 'ožujak', 'travanj', 'svibanj', 'lipanj', 'srpanj', 'kolovoz', 'rujan', 'listopad', 'studeni', 'prosinac'];
+var DANI = ['nedjelja', 'ponedjeljak', 'utorak', 'srijeda', 'četvrtak', 'petak', 'subota'];
+var LOK = ['Sve', 'Dugo Selo', 'Brckovljani', 'Rugvica'];
+var $ = function (s) { return document.querySelector(s); };
+var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+var pad = function (n) { return String(n).padStart(2, '0'); };
+var d0 = new Date(), ymDanas = d0.getFullYear() + '-' + pad(d0.getMonth() + 1);
+var S = { ym: ymDanas, lok: (new URLSearchParams(location.search).get('lokacija')) || 'Sve', termini: {}, odabrano: {} };
+if (LOK.indexOf(S.lok) < 0) S.lok = 'Sve';
+
+function api(akcija, arg) {
+  return fetch(API, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ akcija: akcija, args: [arg] }) })
+    .then(function (r) { if (!r.ok) throw new Error('Veza nije uspjela (' + r.status + ').'); return r.json(); })
+    .then(function (j) { if (!j.ok) throw new Error(j.greska || 'Greška.'); return j.rez; });
+}
+function pomak(ym, n) { var p = ym.split('-').map(Number); var d = new Date(p[0], p[1] - 1 + n, 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1); }
+function hrDan(iso) { var p = iso.split('-').map(Number); var d = new Date(p[0], p[1] - 1, p[2]); return DANI[d.getDay()] + ', ' + p[2] + '. ' + p[1] + '. ' + p[0] + '.'; }
+
+function crtajLok() {
+  $('#lok').innerHTML = LOK.map(function (l) { return '<button data-l="' + esc(l) + '" class="' + (S.lok === l ? 'on' : '') + '">' + esc(l === 'Sve' ? 'Sve lokacije' : l) + '</button>'; }).join('');
+  Array.prototype.forEach.call(document.querySelectorAll('#lok button'), function (b) { b.onclick = function () { S.lok = b.getAttribute('data-l'); crtajLok(); crtaj(); }; });
+}
+function ucitaj() {
+  var p = S.ym.split('-');
+  $('#mNaziv').textContent = MJ[+p[1] - 1] + ' ' + p[0] + '.';
+  $('#mPrev').disabled = S.ym <= ymDanas;
+  $('#mNext').disabled = S.ym >= pomak(ymDanas, 1);
+  if (S.termini[S.ym]) return crtaj();
+  $('#lista').innerHTML = '<p class="prazno">Učitavam aktivnosti…</p>';
+  var ym = S.ym;
+  api('javniTermini', ym).then(function (r) { S.termini[ym] = r.termini || []; if (S.ym === ym) crtaj(); })
+    .catch(function (e) { $('#lista').innerHTML = '<div class="ob bad">' + esc(e.message) + ' Pokušajte ponovno za minutu.</div>'; });
+}
+function crtaj() {
+  var l = (S.termini[S.ym] || []).filter(function (t) { return S.lok === 'Sve' || t.l === S.lok; });
+  if (!l.length) { $('#lista').innerHTML = '<p class="prazno">Za ' + esc($('#mNaziv').textContent) + ' ' + (S.lok === 'Sve' ? '' : 'na lokaciji ' + esc(S.lok) + ' ') + 'još nema objavljenih aktivnosti.</p>'; return gumb(); }
+  var h = '', dan = '';
+  l.forEach(function (t) {
+    if (t.d !== dan) { dan = t.d; h += '<div class="dan">' + esc(hrDan(t.d)) + '</div>'; }
+    var on = !!S.odabrano[t.k];
+    h += '<label class="t' + (on ? ' on' : '') + '"><input type="checkbox" data-k="' + esc(t.k) + '"' + (on ? ' checked' : '') + '><span><span class="v">' + esc(t.od + (t.do ? '–' + t.do : '')) + ' · ' + esc(t.a) + '</span><br><span class="m">' + esc([t.m, t.l].filter(Boolean).join(', ')) + '</span></span></label>';
+  });
+  $('#lista').innerHTML = h;
+  Array.prototype.forEach.call(document.querySelectorAll('#lista input'), function (c) {
+    c.onchange = function () {
+      var k = c.getAttribute('data-k'), t = (S.termini[S.ym] || []).filter(function (x) { return x.k === k; })[0];
+      if (c.checked) S.odabrano[k] = t; else delete S.odabrano[k];
+      c.closest('label').classList.toggle('on', c.checked); gumb();
+    };
+  });
+  gumb();
+}
+function gumb() {
+  var n = Object.keys(S.odabrano).length;
+  $('#posalji').textContent = 'Prijavi se (odabrano: ' + n + ')';
+  $('#posalji').disabled = !n;
+}
+$('#mPrev').onclick = function () { S.ym = pomak(S.ym, -1); ucitaj(); };
+$('#mNext').onclick = function () { S.ym = pomak(S.ym, 1); ucitaj(); };
+$('#posalji').onclick = function () {
+  var ime = $('#ime').value.trim(), prez = $('#prezime').value.trim(), tel = $('#tel').value.trim();
+  var por = function (t, ok) { $('#poruka').innerHTML = '<div class="ob ' + (ok ? 'ok' : 'bad') + '">' + t + '</div>'; };
+  if (ime.length < 2 || prez.length < 2) return por('Upišite ime i prezime.');
+  if (tel.replace(/\D/g, '').length < 6) return por('Upišite broj telefona.');
+  if (!$('#privola').checked) return por('Za prijavu označite suglasnost.');
+  var b = $('#posalji'); b.disabled = true; b.textContent = 'Šaljem prijavu…';
+  var cid = 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  api('javnaPrijava', { ime: ime, prezime: prez, telefon: tel, termini: Object.keys(S.odabrano), cid: cid }).then(function (r) {
+    $('#obrazac').style.display = 'none';
+    $('#gotovo').innerHTML = '<section class="card"><h2>Hvala, ' + esc(ime) + '!</h2><div class="ob ok">Prijava je zaprimljena.</div>' +
+      '<p>Prijavljeni ste na:</p>' + (r.termini || []).map(function (t) { return '<p><b>' + esc(hrDan(t.d)) + ' ' + esc(t.od || '') + '</b><br>' + esc(t.a) + ' – ' + esc(t.m) + '</p>'; }).join('') +
+      (r.novi ? '<p class="mu">Kod prvog dolaska ponesite osobnu iskaznicu.</p>' : '') +
+      '<button class="gumb" onclick="location.reload()">Nova prijava</button></section>';
+    window.scrollTo(0, 0);
+  }).catch(function (e) { b.disabled = false; gumb(); por(esc(e.message)); });
+};
+crtajLok(); ucitaj();
+</script>
+</body>
+</html>

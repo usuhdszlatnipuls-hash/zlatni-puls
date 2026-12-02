@@ -1,7 +1,8 @@
 /* Zlatni puls · service worker: aplikacija radi bez interneta, red se šalje kad se mreža vrati. */
-var VERZIJA = 'zp-2026-11-13f';
+var VERZIJA = 'zp-2026-12-02a';
 var DATOTEKE = ['./', './index.html', './styles.css', './app.js', './sync.js', './scanner.js', './mediabunny.min.js', './manifest.webmanifest',
-  './ikona-192.png', './ikona-512.png', './logo.jpg', './traka.png'];
+  './ikona-192.png', './ikona-512.png', './logo.jpg', './traka.png',
+  './kalendar.css', './config.js', './seed.js', './kal-podaci.js', './docx.js', './kalendar.js', './jszip.min.js'];
 
 importScripts('./sync.js');
 

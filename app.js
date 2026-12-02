@@ -3,7 +3,7 @@
    Provedba aktivnosti · Komunikacija i vidljivost · Prijave na aktivnosti
    Sve se sprema na mobitel i šalje na Drive kad ima interneta.
    ═══════════════════════════════════════════════════════════════════════ */
-var VERZIJA_APP = '2026-11-13f';
+var VERZIJA_APP = '2026-12-02a';
 var DANI = ['nedjelja', 'ponedjeljak', 'utorak', 'srijeda', 'četvrtak', 'petak', 'subota'];
 var MJ = ['siječanj', 'veljača', 'ožujak', 'travanj', 'svibanj', 'lipanj', 'srpanj', 'kolovoz', 'rujan', 'listopad', 'studeni', 'prosinac'];
 var MJ_GEN = ['siječnja', 'veljače', 'ožujka', 'travnja', 'svibnja', 'lipnja', 'srpnja', 'kolovoza', 'rujna', 'listopada', 'studenoga', 'prosinca'];
@@ -244,9 +244,10 @@ function redZa(filter) { return ZP.redSvi().then(function (svi) { return svi.fil
 function postaviTab(tab) {
   S.tab = tab; S.osvjezi = null;
   $$('#tabs button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === tab); });
-  $('#podnaslov').textContent = { provedba: 'Provedba aktivnosti', vidljivost: 'Komunikacija i vidljivost', prijave: 'Prijave na aktivnosti', hodogram: 'Hodogram i pokazatelji', pregled: 'Pregled evidencije', slanje: 'Slanje i postavke' }[tab];
+  document.body.classList.toggle('siroko', tab === 'kalendar');
+  $('#podnaslov').textContent = { kalendar: 'Mjesečni kalendar aktivnosti', provedba: 'Provedba aktivnosti', vidljivost: 'Komunikacija i vidljivost', prijave: 'Prijave na aktivnosti', hodogram: 'Hodogram i pokazatelji', pregled: 'Pregled evidencije', slanje: 'Slanje i postavke' }[tab];
   window.scrollTo(0, 0);
-  ({ provedba: pocetnaProvedba, vidljivost: pocetnaVidljivost, prijave: pocetnaPrijave, hodogram: pocetnaHodogram, pregled: pocetnaPregled, slanje: pocetnaSlanje })[tab]();
+  ({ kalendar: pocetnaKalendar, provedba: pocetnaProvedba, vidljivost: pocetnaVidljivost, prijave: pocetnaPrijave, hodogram: pocetnaHodogram, pregled: pocetnaPregled, slanje: pocetnaSlanje })[tab]();
 }
 /** Kamo idu datoteke ispuštene/zalijepljene izvan zona: otvoreni termin ili novi element vidljivosti. */
 function ciljUmetanja() {
@@ -273,6 +274,12 @@ ZP.registrirajSync = function () {
     navigator.serviceWorker.ready.then(function (r) { if (r.sync) return r.sync.register('zp-red'); }).catch(function () {});
   }
 };
+
+/* ═══ 0. MJESEČNI KALENDAR AKTIVNOSTI (kalendar.js) ═══════════════════ */
+function pocetnaKalendar() {
+  S.naPromjenuReda = null; S.osvjezi = null;
+  KAL.init($('#app'));
+}
 
 /* ═══ 1. PROVEDBA AKTIVNOSTI ═════════════════════════════════════════ */
 function pocetnaProvedba() {
@@ -1293,6 +1300,7 @@ function pocetnaPrijave() {
   var ym = S.prijaveMjesec;
   $('#app').innerHTML = '<h2>Prijave na aktivnosti</h2>' +
     '<div class="btnrow one"><button class="btn gold" id="pNovaOsoba">' + I.plus + 'Prijava osobe na aktivnosti</button></div>' +
+    '<div class="btnrow one"><button class="btn primary" id="pIzListe">' + I.lista + 'Mjesečna prijava iz potpisne liste</button></div>' +
     '<div class="mjesec"><button class="iconbtn" id="pmPrev">' + I.lijevo + '</button><b>' + esc(nazivMj(ym)) + '</b><button class="iconbtn" id="pmNext">' + I.desno + '</button></div>' +
     '<div id="pCekaju"></div>' +
     '<div class="card"><h3>Mjesečne prijavnice za potpis</h3><p class="muted small">Jedan PDF: za svaku osobu prijavnica sa svim aktivnostima u mjesecu (bez potpisa) – ispišite i dajte na potpis.</p>' +
@@ -1301,6 +1309,7 @@ function pocetnaPrijave() {
     '<label class="osoba" style="border:0"><input type="checkbox" id="pSamoNep" checked><span class="ime small">Samo prijave bez elektroničkog potpisa</span></label><div id="pIspisRez"></div></div>' +
     '<div id="pTermini"><div class="spinner"></div></div>';
   $('#pNovaOsoba').onclick = prijavaOsobe;
+  $('#pIzListe').onclick = function () { mjesecnaIzListe(); };
   $('#pmPrev').onclick = function () { S.prijaveMjesec = pomakniMj(ym, -1); pocetnaPrijave(); };
   $('#pmNext').onclick = function () { S.prijaveMjesec = pomakniMj(ym, 1); pocetnaPrijave(); };
   $('#pIspis').onclick = function () {
@@ -1425,7 +1434,9 @@ function otvoriPrijaveTermina(t) {
         return stavkaRedaHtml(I.lista, q);
       }).join('') + '</ul>';
       if (liste.length) html += '<div class="btnrow one"><button class="btn ghost" id="pGotovaLista">Sve osobe s liste su upisane ✓</button></div>';
+      html += '<div class="btnrow one"><button class="btn ghost" id="pMjIzListe">' + I.lista + 'Prijavi osobe s ove liste na cijeli mjesec</button></div>';
       $('#pLista').innerHTML = html;
+      if ($('#pMjIzListe')) $('#pMjIzListe').onclick = function () { S.prijaveMjesec = t.datum.slice(0, 7); mjesecnaIzListe(t.kljuc); };
       $$('#pLista [data-ponovi]').forEach(function (b) { b.onclick = function () { ponovi(b.getAttribute('data-ponovi')); }; });
       $$('#pLista [data-makni]').forEach(function (b) { b.onclick = function () { makniIzReda(b.getAttribute('data-makni')); }; });
       $$('#pLista [data-uk]').forEach(function (b) {
@@ -1447,6 +1458,229 @@ function otvoriPrijaveTermina(t) {
     else crtajListu();
   };
   crtajOdabrane(); crtajListu();
+}
+
+/** MJESEČNA PRIJAVA IZ POTPISNE LISTE
+ *  1) odabere se termin čija je potpisna lista (prva u mjesecu), 2) lista se fotografira / učita (sprema se kao PDF u mapu termina),
+ *  3) osobe se odaberu redom kao na listi, 4) svaka osoba prijavi se na sve odabrane termine mjeseca s datumom i vremenom prve liste. */
+function mjesecnaIzListe(kljuc) {
+  S.naPromjenuReda = null; S.osvjezi = null; S.prijaveTermin = { kljuc: '_mjesec' };
+  var ym = S.prijaveMjesec;
+  var P = { t: null, odabrani: [], novi: [], nacin: 'sifra', iskljuceni: {}, ukljuceni: {}, liste: 0 };
+  $('#app').innerHTML = '<button class="btn link back" id="natrag">' + I.lijevo + 'Prijave</button><h2>Mjesečna prijava iz potpisne liste</h2>' +
+    '<p class="muted small">Osobe s prve potpisne liste u mjesecu prijavljuju se na sve aktivnosti tog mjeseca. Datum i vrijeme prijave = termin s liste (+1–3 min po osobi). ' +
+    'Na termin s liste upisuje se dolazak, na ostale samo prijava. Tko je već prijavljen, ostaje s prvom prijavom.</p>' +
+    '<div class="mjesec"><button class="iconbtn" id="mPrev">' + I.lijevo + '</button><b>' + esc(nazivMj(ym)) + '</b><button class="iconbtn" id="mNext">' + I.desno + '</button></div>' +
+    '<div class="card"><h3>1. Termin potpisne liste</h3><p class="muted small">Nije ga potrebno birati – dovoljno je učitati listu (korak 2): aplikacija s liste pročita aktivnost, datum i vrijeme i sama pronađe termin.</p><select class="unos" id="mTermin"><option value="">— odaberite termin —</option></select><div id="mTInfo"></div></div>' +
+    '<div class="card" id="mListaK"><h3>2. Potpisna lista</h3><p class="muted small">Fotografija se izravna i sprema kao PDF u mapu termina (može i PDF). Imena s liste aplikacija pročita sama i ponudi ih za potvrdu.</p>' +
+    '<div class="btnrow"><button class="btn primary" id="mFoto">' + I.foto + 'Fotografiraj</button><button class="btn ghost" id="mGal">' + I.galerija + 'Slika / PDF</button></div><div id="mListe"></div><div id="mOcr"></div>' + SAVJET_ISPUSTANJA + '</div>' +
+    '<div class="card"><h3>3. Osobe s liste (redom)</h3><div class="odabrani" id="mOdabrani"></div>' +
+    '<input class="unos" id="mTrazi" placeholder="Prezime ili ime…" autocomplete="off"><div id="mRez"></div>' +
+    '<details style="margin-top:10px"><summary class="small">Osoba nije u bazi – dodaj novu</summary><div class="dvoje"><div><input class="unos" id="mIme" placeholder="Ime"></div><div><input class="unos" id="mPrez" placeholder="Prezime"></div></div>' +
+    '<div class="dvoje" style="margin-top:8px"><div><input class="unos" id="mGod" type="number" placeholder="Godina rođenja"></div><div><button class="btn ghost full" id="mDodaj">' + I.plus + 'Dodaj</button></div></div></details></div>' +
+    '<div class="card"><h3>4. Na koje termine</h3>' +
+    '<label class="osoba"><input type="radio" name="mNacin" value="sifra" checked><span class="ime small">Ista aktivnost (šifra) na istoj lokaciji – od datuma liste do kraja mjeseca</span></label>' +
+    '<label class="osoba"><input type="radio" name="mNacin" value="lokacija"><span class="ime small">Sve aktivnosti na toj lokaciji – od datuma liste do kraja mjeseca</span></label>' +
+    '<label class="osoba"><input type="radio" name="mNacin" value="sve"><span class="ime small">Sve aktivnosti u mjesecu – od datuma liste</span></label>' +
+    '<div id="mTermini" class="small"></div></div>' +
+    '<div class="btnrow one"><button class="btn gold" id="mSpremi" disabled>Upiši mjesečne prijave</button></div><div id="mRezultat"></div>';
+  $('#natrag').onclick = pocetnaPrijave;
+  $('#mPrev').onclick = function () { S.prijaveMjesec = pomakniMj(ym, -1); mjesecnaIzListe(); };
+  $('#mNext').onclick = function () { S.prijaveMjesec = pomakniMj(ym, 1); mjesecnaIzListe(); };
+  $$('input[name=mNacin]').forEach(function (r) { r.onchange = function () { P.nacin = r.value; P.iskljuceni = {}; P.ukljuceni = {}; crtajTermine(); }; });
+  var sviT = [];
+  var lokOk = function (a, b) { return String(a.lokacija || '') === String(b.lokacija || ''); };
+  var odabraniT = function () {
+    if (!P.t) return [];
+    return sviT.filter(function (x) {
+      if (x.kljuc === P.t.kljuc) return true;
+      if (P.iskljuceni[x.kljuc]) return false;
+      if (P.ukljuceni[x.kljuc]) return true;
+      if (x.datum < P.t.datum) return false;
+      if (P.nacin === 'sve') return true;
+      if (!lokOk(x, P.t)) return false;
+      return P.nacin === 'lokacija' || x.sifra === P.t.sifra;
+    });
+  };
+  var gumb = function () {
+    var n = P.odabrani.length + P.novi.length, m = odabraniT().length;
+    var b = $('#mSpremi'); b.disabled = !P.t || !n;
+    b.textContent = 'Upiši mjesečne prijave (' + n + ' os. × ' + m + ' term.)';
+  };
+  var crtajTermine = function () {
+    if (!P.t) { $('#mTermini').innerHTML = '<p class="muted">Najprije odaberite termin potpisne liste.</p>'; gumb(); return; }
+    var sel = {}; odabraniT().forEach(function (x) { sel[x.kljuc] = 1; });
+    $('#mTermini').innerHTML = '<p class="muted">Kvačicom možete dodati ili maknuti pojedini termin.</p>' + sviT.map(function (x) {
+      var prvi = x.kljuc === P.t.kljuc;
+      return '<label class="osoba"><input type="checkbox" data-mk="' + esc(x.kljuc) + '"' + (sel[x.kljuc] ? ' checked' : '') + (prvi ? ' disabled' : '') + '>' +
+        '<span class="ime small"><b>' + esc(kratkiDatum(x.datum)) + ' ' + esc(x.pocetak || '') + '</b> ' + esc(x.sifra) + ' · ' + esc(x.kratko || x.aktivnost) + ' · ' + esc(x.lokacija) + (prvi ? ' <b>(lista – dolazak)</b>' : '') + '</span></label>';
+    }).join('');
+    $$('#mTermini [data-mk]').forEach(function (c) {
+      c.onchange = function () { var k = c.getAttribute('data-mk'); if (c.checked) { delete P.iskljuceni[k]; P.ukljuceni[k] = 1; } else { delete P.ukljuceni[k]; P.iskljuceni[k] = 1; } gumb(); };
+    });
+    gumb();
+  };
+  var crtajListe = function () {
+    if (!P.t) { $('#mListe').innerHTML = ''; return; }
+    Promise.all([redZa(function (q) { return q.tip === 'datoteka' && q.vrsta === 'potpisna' && q.termin.kljuc === P.t.kljuc; }),
+      sKesom('potpisne_obrada', 'potpisneZaObradu', []).catch(function () { return []; })]).then(function (r) {
+      var html = r[0].map(function (q) { return '<p class="small">' + I.lista + ' ' + esc(q.ime) + ' – ' + (q.status === 'gotovo' ? 'predano ✓' : 'čeka slanje') + '</p>'; }).join('');
+      html += r[1].filter(function (x) { return x.kljuc === P.t.kljuc; }).map(function (x) { return '<p class="small"><a href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.naziv) + '</a></p>'; }).join('');
+      $('#mListe').innerHTML = html;
+    });
+  };
+  var odaberiTermin = function (k) {
+    P.t = sviT.filter(function (x) { return x.kljuc === k; })[0] || null;
+    P.iskljuceni = {}; P.ukljuceni = {};
+    $('#mTInfo').innerHTML = P.t ? '<p class="small"><b>' + esc(lijepDatum(P.t.datum)) + ', ' + esc(vrijemeT(P.t)) + '</b><br>' + esc(P.t.sifra) + ' · ' + esc(P.t.aktivnost || P.t.kratko) + ' · ' + esc(P.t.lokacija) + (P.t.mjesto ? ', ' + esc(P.t.mjesto) : '') + '</p>' : '';
+    crtajTermine(); crtajListe();
+  };
+  var popuniTermine = function (tt) {
+    sviT = tt.slice().sort(function (a, b) { return (a.datum + (a.pocetak || '')).localeCompare(b.datum + (b.pocetak || '')); });
+    $('#mTermin').innerHTML = '<option value="">— odaberite termin (ili samo učitajte listu) —</option>' + sviT.map(function (x) {
+      return '<option value="' + esc(x.kljuc) + '">' + esc(kratkiDatum(x.datum) + ' ' + (x.pocetak || '') + ' · ' + x.sifra + ' · ' + (x.kratko || x.aktivnost) + ' · ' + x.lokacija) + '</option>';
+    }).join('');
+    $('#mTermin').onchange = function () { odaberiTermin($('#mTermin').value); };
+  };
+  terminiMjeseca(ym).then(function (tt) {
+    popuniTermine(tt);
+    if (kljuc) { $('#mTermin').value = kljuc; odaberiTermin(kljuc); } else crtajTermine();
+  }).catch(function (e) { $('#mTInfo').innerHTML = '<p class="status-err small">' + esc(e.message) + '</p>'; });
+  /* šifra s liste → šifra kalendara (A.2.2.1 → A2.2.1; Info kutak A4.1 = A4.1.1/2/3) */
+  var normSifra = function (x) {
+    x = String(x || '').toUpperCase().replace(/\s/g, '').replace(/\.$/, '').replace(/^A\./, 'A');
+    return /^A4\.1/.test(x) ? 'A4.1' : x;
+  };
+  /* termin s potpisne liste: traži se u kalendaru po datumu i šifri; ako ga nema, nudi se izrada iz podataka s liste */
+  var terminIzListe = function (z, datoteke) {
+    if (!z || !z.datum) { $('#mTInfo').innerHTML = '<p class="status-err small">Na listi nisam pročitala datum – odaberite termin ručno.</p>'; P.cekaju = datoteke; return; }
+    var ym2 = z.datum.slice(0, 7);
+    terminiMjeseca(ym2).then(function (tt) {
+      if (ym2 !== ym) { ym = ym2; S.prijaveMjesec = ym2; $('.mjesec b').textContent = nazivMj(ym2); }
+      popuniTermine(tt);
+      var s = normSifra(z.sifra), kand = tt.filter(function (x) { return x.datum === z.datum; });
+      var t = kand.filter(function (x) { return normSifra(x.sifra) === s && (!z.lokacija || x.lokacija === z.lokacija); })[0] ||
+        kand.filter(function (x) { return normSifra(x.sifra) === s; })[0] ||
+        (s ? null : kand.filter(function (x) { return z.od && x.pocetak === z.od; })[0]);
+      if (t) {
+        $('#mTermin').value = t.kljuc; odaberiTermin(t.kljuc);
+        $('#mTInfo').insertAdjacentHTML('afterbegin', '<div class="obavijest ok">Termin pročitan s liste ✓</div>');
+        if (datoteke) { primiListe(P.t, datoteke); setTimeout(crtajListe, 1500); }
+        return;
+      }
+      var akt = (ZZ.AKTIVNOSTI || []).filter(function (a) { return normSifra(a.s) === s; })[0] || (s === 'A4.1' ? ZZ.akt('A4.1.1') : null);
+      var naziv = akt ? akt.naziv : (z.naziv ? z.naziv.charAt(0) + z.naziv.slice(1).toLowerCase() : 'Aktivnost');
+      var opc = z.lokacija || 'Dugo Selo', lok = (akt && akt.lok && ZZ.lok(akt.lok).lok === opc ? ZZ.lok(akt.lok) : ZZ.LOKACIJE.filter(function (l) { return l.lok === opc; })[0] || ZZ.LOKACIJE[0]).naziv;
+      $('#mTInfo').innerHTML = '<div class="obavijest warn">Na listi piše: <b>' + esc(s || '?') + ' ' + esc(naziv) + '</b>, ' + esc(lijepDatum(z.datum)) + (z.od ? ', ' + esc(z.od + '–' + (z.do || '')) : '') + ', ' + esc(opc) +
+        '. Tog termina nema u kalendaru.</div><div class="btnrow one"><button class="btn gold" id="mIzradiT">' + I.plus + 'Upiši termin u kalendar i nastavi</button></div>';
+      $('#mIzradiT').onclick = function () {
+        var zap = { id: U.id('K'), datum: z.datum, od: z.od || '', do: z.do || '', sifra: s || '', naziv: naziv, kratko: akt ? akt.kratko : '', lokacija: lok, lok: opc, voditelj: akt && akt.voditelj || '', opis: '', boja: akt && akt.boja || null, web: true, status: 'Održano', izvor: 'potpisna lista (aplikacija)' };
+        KS.spremi('kalendar', zap).then(function () {
+          var nt = { kljuc: zap.id, datum: zap.datum, pocetak: zap.od, zavrsetak: zap.do, sifra: zap.sifra, aktivnost: zap.naziv, kratko: zap.kratko, lokacija: opc, mjesto: lok, voditelj: zap.voditelj };
+          sviT.push(nt); popuniTermine(sviT); $('#mTermin').value = nt.kljuc; odaberiTermin(nt.kljuc);
+          $('#mTInfo').insertAdjacentHTML('afterbegin', '<div class="obavijest ok">Termin upisan u kalendar ✓</div>');
+          if (datoteke) { primiListe(P.t, datoteke); setTimeout(crtajListe, 1500); }
+        }).catch(greska);
+      };
+    }).catch(greska);
+  };
+  var uzmiListu = function (f) {
+    f = f.filter(function (x) { return jeSlika(x) || jePdf(x); });
+    if (!f.length) return;
+    if (P.t) { primiListe(P.t, f); setTimeout(crtajListe, 1500); prepoznajListu(f[0], null); }
+    else if (!naMrezi()) { toast('Bez interneta termin se ne može pročitati s liste – odaberite ga ručno.'); }
+    else prepoznajListu(f[0], f);
+  };
+  /* automatsko čitanje imena s liste (Google OCR na Disku projekta) – rezultat se potvrđuje prije upisa */
+  var prepoznajListu = function (dat, cekaTermin) {
+    if (!naMrezi()) { $('#mOcr').innerHTML = '<p class="muted small">Imena s liste prepoznat će se kad bude interneta – ili ih odaberite ručno ispod.</p>'; return; }
+    $('#mOcr').innerHTML = '<div class="obavijest">Čitam imena s potpisne liste…</div>';
+    var priprema = jePdf(dat) ? Promise.resolve({ blob: dat, mime: 'application/pdf' }) : smanjiFoto(dat);
+    priprema.then(function (r) { return ZP.b64(r.blob).then(function (b) { return ZP.api('ocrListe', b, r.mime); }); }).then(function (rez) {
+      if (cekaTermin) terminIzListe(rez && rez.zaglavlje, cekaTermin);
+      var os = (rez && rez.osobe) || [];
+      if (!os.length) { $('#mOcr').innerHTML = '<p class="muted small">Na listi nisam prepoznala imena – odaberite osobe ručno ispod.</p>'; return; }
+      $('#mOcr').innerHTML = '<h4 style="margin:10px 0 4px">Prepoznato s liste (' + os.length + ')</h4><p class="muted small">Provjerite imena – nove osobe možete ispraviti prije dodavanja.</p>' +
+        os.map(function (o, i) {
+          var u = !!o.korisnik;
+          return '<div class="osoba" style="gap:6px;align-items:center"><input type="checkbox" data-oi="' + i + '" checked>' +
+            (u ? '<span class="ime"><b>' + esc(o.prezime) + '</b> ' + esc(o.ime) + ' <span class="chip ok" style="font-size:11px;padding:1px 6px">u bazi</span><br><span class="muted small">pročitano: ' + esc(o.procitano) + '</span></span>'
+               : '<span class="ime" style="flex:1"><span class="dvoje"><input class="unos" data-oime="' + i + '" value="' + esc(o.ime) + '" placeholder="Ime"><input class="unos" data-oprez="' + i + '" value="' + esc(o.prezime) + '" placeholder="Prezime"></span>' +
+                 '<span class="muted small">nova osoba · pročitano: ' + esc(o.procitano) + (o.slicno ? ' · slično: <a href="#" data-oslicno="' + i + '">' + esc(o.slicno.prezime + ' ' + o.slicno.ime) + '</a>' : '') + '</span></span>') + '</div>';
+        }).join('') + '<div class="btnrow one"><button class="btn primary" id="mOcrDodaj">Dodaj označene na popis</button></div>';
+      $$('#mOcr [data-oslicno]').forEach(function (a) {
+        a.onclick = function (e) { e.preventDefault(); var o = os[+a.getAttribute('data-oslicno')]; o.korisnik = o.slicno; o.ime = o.slicno.ime; o.prezime = o.slicno.prezime;
+          var red = a.closest('.osoba'); red.querySelector('.ime').innerHTML = '<b>' + esc(o.prezime) + '</b> ' + esc(o.ime) + ' <span class="chip ok" style="font-size:11px;padding:1px 6px">u bazi</span>'; };
+      });
+      $('#mOcrDodaj').onclick = function () {
+        var n = 0;
+        os.forEach(function (o, i) {
+          var c = $('#mOcr [data-oi="' + i + '"]'); if (!c || !c.checked) return;
+          if (o.korisnik) {
+            if (P.odabrani.some(function (x) { return x.id === o.korisnik.id; })) return;
+            P.odabrani.push({ id: o.korisnik.id, ime: o.korisnik.ime, prezime: o.korisnik.prezime }); n++;
+          } else {
+            var ime = ($('#mOcr [data-oime="' + i + '"]') || {}).value || '', pr = ($('#mOcr [data-oprez="' + i + '"]') || {}).value || '';
+            ime = ime.trim(); pr = pr.trim(); if (!ime || !pr) return;
+            if (P.novi.some(function (x) { return norm(x.ime + ' ' + x.prezime) === norm(ime + ' ' + pr); })) return;
+            P.novi.push({ ime: ime, prezime: pr, god: '' }); n++;
+          }
+        });
+        crtajOdabrane(); $('#mOcr').innerHTML = '<div class="obavijest ok">Dodano na popis: ' + n + ' osoba. Provjerite popis u koraku 3 pa upišite prijave.</div>';
+      };
+    }).catch(function (e) { $('#mOcr').innerHTML = '<p class="status-err small">Čitanje liste nije uspjelo (' + esc(e.message) + ') – odaberite osobe ručno.</p>'; });
+  };
+  $('#mFoto').onclick = function () { odaberi('image/*', true, false, uzmiListu); };
+  $('#mGal').onclick = function () { odaberi('image/*,application/pdf', false, true, uzmiListu); };
+  zonaIspustanja($('#mListaK'), uzmiListu);
+  var crtajOdabrane = function () {
+    $('#mOdabrani').innerHTML = P.odabrani.map(function (k, i) { return '<span>' + (i + 1) + '. ' + esc(k.prezime + ' ' + k.ime) + '<b data-i="' + i + '">×</b></span>'; })
+      .concat(P.novi.map(function (n, i) { return '<span>' + (P.odabrani.length + i + 1) + '. ' + esc(n.prezime + ' ' + n.ime) + ' (nova)<b data-n="' + i + '">×</b></span>'; })).join('');
+    $$('#mOdabrani b').forEach(function (b) {
+      b.onclick = function () { if (b.hasAttribute('data-i')) P.odabrani.splice(+b.getAttribute('data-i'), 1); else P.novi.splice(+b.getAttribute('data-n'), 1); crtajOdabrane(); };
+    });
+    gumb();
+  };
+  korisnici().then(function (lista) {
+    $('#mTrazi').oninput = function () {
+      var u = norm($('#mTrazi').value);
+      if (u.length < 2) { $('#mRez').innerHTML = ''; return; }
+      var dijelovi = u.split(/\s+/);
+      var rez = lista.filter(function (k) { var s = norm(k.prezime + ' ' + k.ime); return dijelovi.every(function (d) { return s.indexOf(d) >= 0; }); }).slice(0, 12);
+      $('#mRez').innerHTML = rez.map(function (k) {
+        return '<div class="osoba" data-id="' + esc(k.id) + '"><span class="ime"><b>' + esc(k.prezime) + '</b> ' + esc(k.ime) + '<br><span class="muted small">' + esc([k.god, k.naselje].filter(String).join(' · ')) + (k.bezOsobne ? ' <span class="chip bad" style="font-size:11px;padding:1px 6px">nema osobnu</span>' : '') + '</span></span>' + I.plus + '</div>';
+      }).join('') || '<p class="muted small">Nema takve osobe – dodajte je kao novu.</p>';
+      $$('#mRez .osoba').forEach(function (el) {
+        el.onclick = function () {
+          var k = lista.filter(function (x) { return x.id === el.getAttribute('data-id'); })[0];
+          if (P.odabrani.some(function (x) { return x.id === k.id; })) { toast('Već je odabrana.'); return; }
+          P.odabrani.push(k); crtajOdabrane(); $('#mTrazi').value = ''; $('#mRez').innerHTML = ''; $('#mTrazi').focus();
+        };
+      });
+    };
+  }).catch(function (e) { $('#mRez').innerHTML = '<p class="status-err small">' + esc(e.message) + '</p>'; });
+  $('#mDodaj').onclick = function () {
+    var ime = $('#mIme').value.trim(), prez = $('#mPrez').value.trim();
+    if (!ime || !prez) { toast('Upišite ime i prezime.'); return; }
+    P.novi.push({ ime: ime, prezime: prez, god: $('#mGod').value.trim() }); $('#mIme').value = $('#mPrez').value = $('#mGod').value = ''; crtajOdabrane();
+  };
+  $('#mSpremi').onclick = function () {
+    if (!P.t) { toast('Odaberite termin potpisne liste.'); return; }
+    if (!P.odabrani.length && !P.novi.length) { toast('Niste odabrali nijednu osobu.'); return; }
+    var ciljevi = odabraniT().map(function (x) { return x.kljuc; });
+    var n = P.odabrani.length + P.novi.length;
+    ZP.uRed({ tip: 'prijaveMjesec', p: { termin: P.t, korisnici: P.odabrani.map(function (k) { return k.id; }), novi: P.novi, termini: ciljevi,
+      imena: P.odabrani.map(function (k) { return k.prezime + ' ' + k.ime; }) },
+      ime: n + ' os. × ' + ciljevi.length + ' term. · ' + (P.t.kratko || P.t.aktivnost) + ' ' + kratkiDatum(P.t.datum) }).then(function () {
+      $('#mRezultat').innerHTML = '<div class="obavijest ok">Spremljeno: ' + n + ' osoba na ' + ciljevi.length + ' termina. ' + (naMrezi() ? 'Upisujem u tablicu…' : 'Upisat će se kad bude interneta.') + '</div>';
+      P.odabrani = []; P.novi = []; crtajOdabrane();
+    }).catch(greska);
+  };
+  S.naPromjenuReda = function (q) {
+    if (q && q.tip === 'prijaveMjesec' && q.status === 'gotovo' && q.rez) $('#mRezultat') && ($('#mRezultat').innerHTML = '<div class="obavijest ok">Upisano: ' + q.rez.dodano + ' prijava (' + q.rez.osoba + ' osoba' + (q.rez.novihKorisnika ? ', novih u bazi: ' + q.rez.novihKorisnika : '') + (q.rez.preskoceno ? ', već prijavljenih preskočeno: ' + q.rez.preskoceno : '') + ').</div>');
+    if (q && q.tip === 'datoteka') crtajListe();
+  };
+  crtajOdabrane();
 }
 
 /** Prijava jedne osobe na više aktivnosti (kao u aplikaciji „Prijave na aktivnosti”) – bez potpisa, s odabranim datumom prijave. */
@@ -1617,12 +1851,14 @@ function pocetnaSlanje() {
         if (q.tip === 'vidljivost') return 'Vidljivost · ' + (q.z.naslov || q.z.organizacija || q.z.kategorija) + ' (' + (q.datoteke || []).length + ' dat.)';
         if (q.tip === 'prijave') return 'Prijave · ' + q.ime;
         if (q.tip === 'prijavaOsobe') return 'Prijava osobe · ' + q.ime;
+        if (q.tip === 'prijaveMjesec') return 'Mjesečna prijava · ' + q.ime;
+        if (q.tip === 'kalendar') return q.ime;
         if (q.tip === 'obrasci') return q.ime;
         return q.ime;
       };
       var html = '<h2>Slanje</h2><div class="card"><div class="naslovTaba"><h3>' + (ceka.length ? 'Čeka slanje: ' + ceka.length : 'Sve je poslano ✓') + '</h3></div>' +
         (!naMrezi() ? '<div class="obavijest warn">Mobitel nije na internetu. Sve je sigurno spremljeno na mobitelu i poslat će se samo čim se spojite.</div>' : '') +
-        (red.length ? '<ul class="popis">' + red.slice(0, 40).map(function (q) { q.naziv = opis(q); return stavkaRedaHtml(q.tip === 'prijave' || q.tip === 'prijavaOsobe' || q.tip === 'obrasci' ? I.lista : q.vrsta === 'video' ? I.video : I.foto, q); }).join('') + '</ul>' : '') +
+        (red.length ? '<ul class="popis">' + red.slice(0, 40).map(function (q) { q.naziv = opis(q); return stavkaRedaHtml(q.tip === 'prijave' || q.tip === 'prijaveMjesec' || q.tip === 'prijavaOsobe' || q.tip === 'obrasci' ? I.lista : q.vrsta === 'video' ? I.video : I.foto, q); }).join('') + '</ul>' : '') +
         '<div class="btnrow one"><button class="btn primary" id="sSada">Pošalji sada</button></div>' +
         (pr ? '<p class="muted small">Zauzeto na mobitelu: ' + mb(pr.usage || 0) + '</p>' : '') + '</div>';
       html += '<div class="card"><h3>Povezivanje s Driveom</h3>' +
@@ -1659,6 +1895,7 @@ function preuzmiPodatke() {
   if (!naMrezi()) { toast('Potreban je internet.'); return Promise.resolve(); }
   var el = $('#pPreuzmiRez'); if (el) el.innerHTML = '<div class="spinner"></div>';
   var ym = danas().slice(0, 7);
+  KS.osvjeziSve();
   return Promise.all([terminiMjeseca(pomakniMj(ym, -1), true), terminiMjeseca(ym, true), terminiMjeseca(pomakniMj(ym, 1), true), korisnici(true),
     prijaveMjeseca(ym, true), sKesom('aktivnosti_prijave', 'aktivnostiPrijave', [], true).catch(function () { return []; }), sKesom('vid_pregled', 'vidljivostPregled', [new Date().getFullYear()], true)]).then(function (r) {
     if ($('#pPreuzmiRez')) $('#pPreuzmiRez').innerHTML = '<div class="obavijest ok">Spremljeno: ' + (r[0].length + r[1].length + r[2].length) + ' termina, ' + r[3].length + ' korisnika.</div>';
@@ -1699,6 +1936,7 @@ document.addEventListener('DOMContentLoaded', function () {
       if (reg.periodicSync) reg.periodicSync.register('zp-red', { minInterval: 3600 * 1000 }).catch(function () {});
     }).catch(function () {});
   }
+  KS.pocetniPodaci();
   ZP.postavke().then(function (p) {
     osvjeziStanjeMreze();
     if (!p.url || !p.token) { postaviTab('slanje'); toast('Najprije povežite aplikaciju s Driveom.', 4000); return; }
