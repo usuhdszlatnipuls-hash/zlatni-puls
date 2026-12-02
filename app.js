@@ -3,7 +3,7 @@
    Provedba aktivnosti · Komunikacija i vidljivost · Prijave na aktivnosti
    Sve se sprema na mobitel i šalje na Drive kad ima interneta.
    ═══════════════════════════════════════════════════════════════════════ */
-var VERZIJA_APP = '2026-12-02a';
+var VERZIJA_APP = '2026-12-02b';
 var DANI = ['nedjelja', 'ponedjeljak', 'utorak', 'srijeda', 'četvrtak', 'petak', 'subota'];
 var MJ = ['siječanj', 'veljača', 'ožujak', 'travanj', 'svibanj', 'lipanj', 'srpanj', 'kolovoz', 'rujan', 'listopad', 'studeni', 'prosinac'];
 var MJ_GEN = ['siječnja', 'veljače', 'ožujka', 'travnja', 'svibnja', 'lipnja', 'srpnja', 'kolovoza', 'rujna', 'listopada', 'studenoga', 'prosinca'];
@@ -310,14 +310,35 @@ function pocetnaProvedba() {
   crtaj();
 }
 
+/* Dokazi prema Uputama za prijavitelje: A3 savjetovanje = potpisna lista + izvještaj; A4 info kutak = potpisna lista + upitnici/izjave + izvještaj;
+   grupne aktivnosti (A1, A2) = 2+ fotografije, video, potpisna lista (+ mjesečni kalendar). */
+function potrebno(sifra) {
+  var s = String(sifra || '').toUpperCase().replace(/^A\./, 'A');
+  if (/^A4|^IK/.test(s)) return { vrsta: 'info', naziv: 'Info kutak', foto: 0, video: 0, potpisna: 1, upitnik: 1, izvjesce: true };
+  if (/^A3/.test(s)) return { vrsta: 'savjet', naziv: 'Savjetovanje', foto: 0, video: 0, potpisna: 1, upitnik: 0, izvjesce: true };
+  return { vrsta: 'grupna', naziv: 'Grupna aktivnost', foto: 2, video: 1, potpisna: 1, upitnik: 0, izvjesce: false };
+}
+function nedostajeTerminu(t) {
+  var p = potrebno(t.sifra), s = t.stanje || {}, f = [];
+  if ((s.fotografije || 0) < p.foto) f.push('fotografije (' + (s.fotografije || 0) + '/' + p.foto + ')');
+  if ((s.video || 0) < p.video) f.push('video');
+  if ((s.potpisne || 0) < p.potpisna) f.push('potpisna lista');
+  if ((s.upitnici || 0) < p.upitnik) f.push('upitnik / izjava korisnika');
+  if (p.izvjesce && !s.izvjesce) f.push(p.vrsta === 'info' ? 'izvještaj o informiranju' : 'izvještaj o savjetovanju');
+  return f;
+}
+function potpunoT(t) { return !!t.stanje && !nedostajeTerminu(t).length; }
+
 function karticaTermina(t, i, red) {
-  var s = t.stanje, cls = s ? (s.status === 'POTPUNO' ? 'potpuno' : 'nepotpuno') : '';
+  var s = t.stanje, p = potrebno(t.sifra), cls = s ? (potpunoT(t) ? 'potpuno' : 'nepotpuno') : '';
   var chips = '';
   if (s) {
-    chips += '<span class="chip ' + (s.fotografije >= 2 ? 'ok' : 'bad') + '">Foto ' + s.fotografije + '</span>';
-    chips += '<span class="chip ' + (s.video >= 1 ? 'ok' : 'bad') + '">Video ' + s.video + '</span>';
+    if (p.foto) chips += '<span class="chip ' + (s.fotografije >= p.foto ? 'ok' : 'bad') + '">Foto ' + s.fotografije + '</span>';
+    if (p.video) chips += '<span class="chip ' + (s.video >= 1 ? 'ok' : 'bad') + '">Video ' + s.video + '</span>';
     chips += '<span class="chip ' + (s.potpisne >= 1 ? 'ok' : 'bad') + '">Lista ' + s.potpisne + '</span>';
-    chips += '<span class="chip ' + (s.izvjesce ? 'ok' : 'warn') + '">Izvješće ' + (s.izvjesce ? '✓' : '–') + '</span>';
+    if (p.upitnik) chips += '<span class="chip ' + ((s.upitnici || 0) >= 1 ? 'ok' : 'bad') + '">Upitnik ' + (s.upitnici || 0) + '</span>';
+    chips += '<span class="chip ' + (s.izvjesce ? 'ok' : (p.izvjesce ? 'bad' : 'warn')) + '">Izvješće ' + (s.izvjesce ? '✓' : '–') + '</span>';
+    if (s.duplikata) chips += '<span class="chip bad">❗ ista foto/video ' + s.duplikata + '</span>';
   } else chips += '<span class="chip">Još ništa predano</span>';
   if (red.length) chips += '<span class="chip gold">Na mobitelu čeka ' + red.length + '</span>';
   return '<button class="card termin ' + cls + '" id="t' + i + '"><div class="red1"><span class="naziv">' + esc(t.kratko || t.aktivnost) + '</span>' +
@@ -332,19 +353,25 @@ function pregledMjeseca() {
   $('#natrag').onclick = pocetnaProvedba;
   terminiMjeseca(ym, true).then(function (lista) {
     var dan = danas();
-    var nep = lista.filter(function (t) { return t.datum <= dan && (!t.stanje || t.stanje.status !== 'POTPUNO'); });
-    var bezIzv = lista.filter(function (t) { return t.stanje && t.stanje.status === 'POTPUNO' && !t.stanje.izvjesce; });
+    var nep = lista.filter(function (t) { return t.datum <= dan && !potpunoT(t); });
+    var bezIzv = lista.filter(function (t) { return potpunoT(t) && !t.stanje.izvjesce; });
     var red = function (t) {
-      var s = t.stanje || { fotografije: 0, video: 0, potpisne: 0 }, f = [];
-      if (s.fotografije < 2) f.push('fotografije (' + s.fotografije + '/2)');
-      if (s.video < 1) f.push('video');
-      if (s.potpisne < 1) f.push('potpisna lista');
+      var f = nedostajeTerminu(t);
       return '<li data-k="' + esc(t.kljuc) + '"><span class="ime"><b>' + kratkiDatum(t.datum) + ' ' + esc(t.pocetak) + '</b> ' + esc(t.kratko || t.aktivnost) + ' · ' + esc(t.lokacija) +
         '<br><span class="muted small">' + (f.length ? 'Nedostaje: ' + f.join(', ') : 'Čeka pripremu i izvješće') + '</span></span>' + I.desno + '</li>';
     };
     $('#pl').innerHTML = '<div class="card"><h3>Nepotpuno (' + nep.length + ')</h3>' + (nep.length ? '<ul class="popis">' + nep.map(red).join('') + '</ul>' : '<p class="muted">Sve održane aktivnosti imaju dokaze. 🎉</p>') + '</div>' +
       '<div class="card"><h3>Dokazi predani, čeka se izvješće (' + bezIzv.length + ')</h3>' + (bezIzv.length ? '<ul class="popis">' + bezIzv.map(red).join('') + '</ul>' : '<p class="muted">Nema.</p>') +
-      '<p class="muted small">Pripremu i izvješće piše Claude u tjednom zadatku i sprema ih u mapu termina.</p></div>';
+      '<p class="muted small">Pripremu i izvješće piše Claude u tjednom zadatku i sprema ih u mapu termina. Info kutak: potpisna lista, upitnik i izvještaj; savjetovanje: potpisna lista i izvještaj (bez fotografija i videa).</p></div>' +
+      '<div class="card"><h3>Iste fotografije i videi</h3><p class="muted small">Provjerava cijeli Disk projekta: ista datoteka (isti sadržaj) u više termina ili dvaput u istom terminu.</p><div class="btnrow one"><button class="btn ghost" id="dupProvjeri">❗ Provjeri duple fotografije i videe</button></div><div id="dupRez"></div></div>';
+    $('#dupProvjeri').onclick = function () {
+      $('#dupRez').innerHTML = '<div class="spinner"></div>';
+      ZP.api('duplikati', true).then(function (g) {
+        $('#dupRez').innerHTML = g.length ? '<p><b>❗ ' + g.length + ' skupina istih datoteka</b></p><ul class="popis">' + g.map(function (x) {
+          return '<li><span class="ime">' + x.map(function (y) { return '<a href="' + esc(y.url) + '" target="_blank" rel="noopener">' + esc(y.mapa) + ' / ' + esc(y.naziv) + '</a>'; }).join('<br>') + '</span></li>';
+        }).join('') + '</ul>' : '<div class="obavijest ok">Nema istih fotografija ni videa ✓</div>';
+      }).catch(function (e) { $('#dupRez').innerHTML = '<div class="obavijest bad">' + esc(/Nepoznata akcija/.test(e.message) ? 'Potrebna je nova verzija API-ja.' : e.message) + '</div>'; });
+    };
     $$('#pl li[data-k]').forEach(function (li) {
       li.onclick = function () { var t = lista.filter(function (x) { return x.kljuc === li.getAttribute('data-k'); })[0]; if (t) { S.datum = t.datum; otvoriTermin(t); } };
     });
@@ -382,22 +409,38 @@ function crtajTermin(t) {
       var redV = function (v) { return red.filter(function (q) { return (q.tip === 'datoteka' && q.vrsta === v) || (v === 'napomena' && q.tip === 'napomena'); }); };
       var cekaV = function (v) { return redV(v).filter(function (q) { return q.status !== 'gotovo'; }).length; };
       var html = '';
-      if (s.status === 'POTPUNO') html += '<div class="obavijest ok">Predano: fotografije, video i potpisna lista.' + (s.izvjesce ? ' Priprema i izvješće su u mapi.' : ' Pripremu i izvješće napisat će Claude u tjednom zadatku.') + '</div>';
+      var pt = potrebno(t.sifra), nedost = nedostajeTerminu({ sifra: t.sifra, stanje: s });
+      if (!nedost.length) html += '<div class="obavijest ok">' + (pt.vrsta === 'grupna' ? 'Predano: fotografije, video i potpisna lista.' + (s.izvjesce ? ' Priprema i izvješće su u mapi.' : ' Pripremu i izvješće napisat će Claude u tjednom zadatku.') : 'Predano sve što je potrebno (' + pt.naziv.toLowerCase() + ').') + '</div>';
+      else if (pt.vrsta !== 'grupna') html += '<div class="obavijest info"><b>' + esc(pt.naziv) + '</b> – prema Uputama potrebno je: potpisna lista' + (pt.upitnik ? ', kratki upitnik ili izjava korisnika' : '') + ' i izvještaj' + (pt.vrsta === 'info' ? ' o informiranju' : ' o savjetovanju') + ' s naznakom područja. Fotografije i video nisu potrebni.<br>Nedostaje: ' + esc(nedost.join(', ')) + '</div>';
+      var dup = dat.filter(function (d) { return d.duplikat; });
+      if (dup.length) html += '<div class="obavijest bad"><b>❗ Ista fotografija/video već postoji:</b><br>' + dup.map(function (d) {
+        return esc(d.naziv) + ' = ' + d.duplikat.map(function (y) { return (y.istaMapa ? 'u ovoj mapi: ' : (y.datum ? y.datum + ' – ' : '')) + esc(y.mapa) + ' / ' + esc(y.naziv); }).join('; ');
+      }).join('<br>') + '</div>';
       else if (!naMrezi()) html += '<div class="obavijest warn">Nema interneta – sve što dodate sprema se na mobitel i šalje se samo čim se spojite. Mapa na Driveu stvorit će se automatski.</div>';
       var fb = s.fotografije + cekaV('foto');
-      html += sekcija('foto', I.foto, 'Fotografije', 'Potrebno 2–4 fotografije', '<span class="brojac ' + (fb >= 2 ? 'ok' : '') + '">' + fb + ' / 4</span>',
+      if (pt.vrsta === 'grupna' || vrste('foto').length || vrste('video').length) {
+      html += sekcija('foto', I.foto, 'Fotografije', pt.vrsta === 'grupna' ? 'Potrebno 2–4 fotografije' : 'Nije potrebno za ' + pt.naziv.toLowerCase(), '<span class="brojac ' + (fb >= 2 || pt.vrsta !== 'grupna' ? 'ok' : '') + '">' + fb + (pt.vrsta === 'grupna' ? ' / 4' : '') + '</span>',
         '<button class="btn primary" data-akc="foto-k">' + I.foto + 'Fotografiraj</button><button class="btn ghost" data-akc="foto-g">' + I.galerija + 'Galerija</button>', vrste('foto'), redV('foto'), SAVJET_ISPUSTANJA);
       var vb = s.video + cekaV('video');
       html += sekcija('video', I.video, 'Video', 'Jedan video do 1 minute', '<span class="brojac ' + (vb >= 1 ? 'ok' : '') + '">' + vb + ' / 1</span>',
         '<button class="btn primary" data-akc="video-k">' + I.video + 'Snimi video</button><button class="btn ghost" data-akc="video-g">' + I.galerija + 'Galerija</button>', vrste('video'), redV('video'), SAVJET_ISPUSTANJA);
+      }
       var pb = s.potpisne + cekaV('potpisna');
       html += sekcija('potpisna', I.lista, 'Potpisna lista', 'Fotografija se pretvara u PDF; osobe s liste upisuju se u Prijave', '<span class="brojac ' + (pb >= 1 ? 'ok' : '') + '">' + pb + '</span>',
         '<button class="btn primary" data-akc="lista-k">' + I.foto + 'Fotografiraj</button><button class="btn ghost" data-akc="lista-g">' + I.galerija + 'Slika / PDF</button>', vrste('potpisna'), redV('potpisna'), SAVJET_ISPUSTANJA);
+      if (pt.upitnik) { var ub = (s.upitnici || 0) + cekaV('upitnik');
+        html += sekcija('upitnik', I.lista, 'Upitnik / izjava korisnika', 'Kratki upitnici ili izjave korisnika info kutka (fotografija → PDF ili PDF/Word)', '<span class="brojac ' + (ub >= 1 ? 'ok' : '') + '">' + ub + '</span>',
+          '<button class="btn primary" data-akc="upitnik-k">' + I.foto + 'Fotografiraj</button><button class="btn ghost" data-akc="upitnik-g">' + I.galerija + 'Slika / PDF / Word</button>', vrste('upitnik'), redV('upitnik'), SAVJET_ISPUSTANJA); }
+      if (pt.izvjesce) { var ib = (s.izvjesce ? 1 : 0) + cekaV('izvjesce');
+        html += sekcija('izvjesce', I.izv, pt.vrsta === 'info' ? 'Izvještaj o informiranju' : 'Izvještaj o savjetovanju', 'Obavezno – s naznakom područja ' + (pt.vrsta === 'info' ? 'informiranja' : 'savjetovanja') + ' (PDF, Word ili fotografija)', '<span class="brojac ' + (ib >= 1 ? 'ok' : '') + '">' + (ib ? '✓' : 'nedostaje') + '</span>',
+          '<button class="btn primary" data-akc="izvjesce-k">' + I.foto + 'Fotografiraj</button><button class="btn ghost" data-akc="izvjesce-g">' + I.galerija + 'Datoteka</button>', vrste('izvjesce'), redV('izvjesce'), ''); }
       var kal = vrste('kalendar'), izv = vrste('izvjesce');
+      if (pt.vrsta === 'grupna') {
       html += '<section class="card sekcija"><div class="glava"><span class="ikona">' + I.kal + '</span><div class="t"><h3>Kalendar aktivnosti</h3><div class="muted">Mjesečni kalendar kopira se u mapu automatski</div></div>' +
         '<span class="brojac ' + (s.kalendar || kal.length ? 'ok' : 'warn') + '">' + (s.kalendar || kal.length ? '✓' : 'čeka') + '</span></div>' + popisDatoteka(kal, I.kal) + '</section>';
       html += '<section class="card sekcija"><div class="glava"><span class="ikona">' + I.izv + '</span><div class="t"><h3>Priprema i izvješće</h3><div class="muted">Piše Claude kad su dokazi predani</div></div>' +
         '<span class="brojac ' + (s.izvjesce || izv.length ? 'ok' : 'warn') + '">' + (s.izvjesce || izv.length ? '✓' : 'čeka') + '</span></div>' + popisDatoteka(izv, I.izv) + '</section>';
+      }
       html += sekcija('napomena', I.olovka, 'Napomena / obrazloženje', 'Nije obavezno – npr. „aktivnost je provodila koordinatorica umjesto voditelja”', '',
         '', vrste('napomena'), redV('napomena'), '<div class="glas" style="margin-top:10px"><textarea class="unos" id="napTekst" placeholder="Upišite ili izdiktirajte obrazloženje…"></textarea>' + gumbMic('napTekst') + '</div>' +
         '<div class="btnrow one"><button class="btn gold" id="napSpremi">' + I.olovka + 'Spremi napomenu na obrascu Zlatni puls</button></div>' +
@@ -463,6 +506,7 @@ function popisDatoteka(dat, ikona) {
 function sekcija(vrsta, ikona, naslov, opis, brojac, gumbi, datoteke, red, dodatak) {
   var li = datoteke.map(function (d) {
     return '<li><span class="ph">' + ikona + '</span><span class="ime"><a href="' + d.url + '" target="_blank" rel="noopener">' + esc(d.naziv) + '</a>' +
+      (d.duplikat ? ' <b style="color:var(--bad)" title="Ista datoteka postoji i drugdje">❗</b><br><span class="small" style="color:var(--bad)">isto kao ' + d.duplikat.map(function (y) { return y.istaMapa ? 'u ovoj mapi (' + esc(y.naziv) + ')' : esc(y.datum || y.mapa) + ' – ' + esc(y.naziv); }).join('; ') + '</span>' : '') +
       (d.velicina ? '<br><span class="muted small">' + mb(d.velicina) + '</span>' : '') + '</span>' +
       '<button class="x" aria-label="Obriši" data-obrisi="' + d.id + '" data-ime="' + esc(d.naziv) + '">' + I.x + '</button></li>';
   }).join('');
@@ -506,6 +550,7 @@ function akcijaTermina(t, akc) {
   if (p[0] === 'foto') odaberi('image/*', kamera, !kamera, function (f) { primiFotografije(t, f); });
   if (p[0] === 'video') odaberi('video/*', kamera, false, function (f) { primiVideo(t, f); });
   if (p[0] === 'lista') odaberi(kamera ? 'image/*' : 'image/*,application/pdf', kamera, !kamera, function (f) { primiListe(t, f); });
+  if (p[0] === 'upitnik' || p[0] === 'izvjesce') odaberi(kamera ? 'image/*' : 'image/*,application/pdf,.doc,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document', kamera, !kamera, function (f) { primiDokument(t, f, p[0]); });
 }
 function primiFotografije(t, files) {
   files.forEach(function (f) {
@@ -537,6 +582,21 @@ function primiListe(t, files) {
       return ZP.uRed({ tip: 'datoteka', termin: t, vrsta: 'potpisna', ime: 'Potpisna lista (PDF, ' + slike.length + ' str.)', blob: r.blob, mime: 'application/pdf', ext: 'pdf', velicina: r.blob.size, thumb: r.thumb });
     });
   }).then(function () { toast('Potpisna lista spremljena kao PDF.', 3000); }).catch(greska);
+}
+/** Upitnik / izvještaj (A3, A4): fotografije → jedan PDF, PDF i Word se predaju kakvi jesu. */
+function primiDokument(t, files, vrsta) {
+  var slike = [], ost = [], naziv = vrsta === 'upitnik' ? 'Upitnik' : 'Izvještaj';
+  files.forEach(function (f) { (/^image\//.test(f.type) ? slike : ost).push(f); });
+  ost.forEach(function (f) {
+    var ext = (String(f.name).match(/\.([a-z0-9]+)$/i) || [0, 'pdf'])[1].toLowerCase();
+    ZP.uRed({ tip: 'datoteka', termin: t, vrsta: vrsta, ime: f.name, blob: f, mime: f.type || 'application/octet-stream', ext: ext, velicina: f.size });
+  });
+  if (!slike.length) return;
+  uObradu('Pretvaram u PDF', function (napredak) {
+    return autoSkenPdf(slike, napredak).then(function (r) {
+      return ZP.uRed({ tip: 'datoteka', termin: t, vrsta: vrsta, ime: naziv + ' (PDF, ' + slike.length + ' str.)', blob: r.blob, mime: 'application/pdf', ext: 'pdf', velicina: r.blob.size, thumb: r.thumb });
+    });
+  }).then(function () { toast(naziv + ' spremljen kao PDF.', 3000); }).catch(greska);
 }
 function autoSkenPdf(slike, napredak) {
   var stranice = [], thumb = '';
