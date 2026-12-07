@@ -125,11 +125,11 @@ ZP.napredak = function (q, p) { q.napredak = p; ZP.obavijesti(q); };
 
 /** Mapa termina na Driveu (stvara se pri prvom slanju) – pamti se na mobitelu. */
 ZP.mapaTermina = function (t) {
-  return ZP.kesUzmi('mapa_' + t.kljuc).then(function (m) {
+  return ZP.kesUzmi('mapa2_' + t.kljuc).then(function (m) {
     if (m && m.folderId) return m;
     return ZP.api('otvoriTermin', t).then(function (info) {
       var m2 = { folderId: info.folderId, folderUrl: info.folderUrl, prefiks: info.prefiks, prefiksPotpisne: info.prefiksPotpisne, nazivMape: info.nazivMape, putanja: info.putanja };
-      return ZP.kesSpremi('mapa_' + t.kljuc, m2).then(function () { return m2; });
+      return ZP.kesSpremi('mapa2_' + t.kljuc, m2).then(function () { return m2; });
     });
   });
 };
@@ -158,9 +158,9 @@ ZP.obradi = function (q) {
   if (q.tip === 'datoteka') {
     return ZP.mapaTermina(q.termin).then(function (m) {
       var pot = q.vrsta === 'potpisna', nap = q.vrsta === 'napomena' || q.vrsta === 'upitnik' || q.vrsta === 'izvjesce';   // Napomena_/Upitnik_/Izvjestaj_<mapa>_01.ext …
-      var prefiks = pot ? m.prefiksPotpisne : nap ? ({ napomena: 'Napomena_', upitnik: 'Upitnik_', izvjesce: 'Izvjestaj_' })[q.vrsta] + (m.nazivMape || m.prefiks) : m.prefiks;
+      var prefiks = m.nazivMape || m.prefiks;   // „<Šifra> <Naziv> <Lokacija> <datum>” + „ Foto 1”, „ Video 1”, „ Potpisna lista” …
       var naziv = q.naziv ? Promise.resolve(q.naziv) :
-        ZP.api('rezervirajNaziv', m.folderId, prefiks, pot ? 'potpisna' : nap ? 'napomena' : 'media', q.ext).then(function (n) { q.naziv = n; return ZP.redSpremi(q).then(function () { return n; }); });
+        ZP.api('rezervirajNaziv', m.folderId, prefiks, pot ? 'potpisna' : nap ? q.vrsta : (q.vrsta === 'video' ? 'video' : 'foto'), q.ext).then(function (n) { q.naziv = n; return ZP.redSpremi(q).then(function () { return n; }); });
       return naziv.then(function (n) {
         return ZP.predaj(q, m.folderId, n, q.blob, q.mime, q.cid, function (p) { ZP.napredak(q, p); });
       }).then(function (r) {
