@@ -3,7 +3,7 @@
    Provedba aktivnosti · Komunikacija i vidljivost · Prijave na aktivnosti
    Sve se sprema na mobitel i šalje na Drive kad ima interneta.
    ═══════════════════════════════════════════════════════════════════════ */
-var VERZIJA_APP = '2026-12-07';
+var VERZIJA_APP = '2026-12-12';
 var DANI = ['nedjelja', 'ponedjeljak', 'utorak', 'srijeda', 'četvrtak', 'petak', 'subota'];
 var MJ = ['siječanj', 'veljača', 'ožujak', 'travanj', 'svibanj', 'lipanj', 'srpanj', 'kolovoz', 'rujan', 'listopad', 'studeni', 'prosinac'];
 var MJ_GEN = ['siječnja', 'veljače', 'ožujka', 'travnja', 'svibnja', 'lipnja', 'srpnja', 'kolovoza', 'rujna', 'listopada', 'studenoga', 'prosinca'];
@@ -244,10 +244,10 @@ function redZa(filter) { return ZP.redSvi().then(function (svi) { return svi.fil
 function postaviTab(tab) {
   S.tab = tab; S.osvjezi = null;
   $$('#tabs button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === tab); });
-  document.body.classList.toggle('siroko', tab === 'kalendar');
-  $('#podnaslov').textContent = { kalendar: 'Mjesečni kalendar aktivnosti', provedba: 'Provedba aktivnosti', vidljivost: 'Komunikacija i vidljivost', prijave: 'Prijave na aktivnosti', hodogram: 'Hodogram i pokazatelji', pregled: 'Pregled evidencije', slanje: 'Slanje i postavke' }[tab];
+  document.body.classList.toggle('siroko', tab === 'kalendar' || tab === 'plan');
+  $('#podnaslov').textContent = { kalendar: 'Mjesečni kalendar aktivnosti', provedba: 'Provedba aktivnosti', vidljivost: 'Komunikacija i vidljivost', prijave: 'Prijave na aktivnosti', hodogram: 'Hodogram i pokazatelji', pregled: 'Pregled evidencije', plan: 'Interni plan (samo za koordinatoricu)', slanje: 'Slanje i postavke' }[tab];
   window.scrollTo(0, 0);
-  ({ kalendar: pocetnaKalendar, provedba: pocetnaProvedba, vidljivost: pocetnaVidljivost, prijave: pocetnaPrijave, hodogram: pocetnaHodogram, pregled: pocetnaPregled, slanje: pocetnaSlanje })[tab]();
+  ({ kalendar: pocetnaKalendar, provedba: pocetnaProvedba, vidljivost: pocetnaVidljivost, prijave: pocetnaPrijave, hodogram: pocetnaHodogram, pregled: pocetnaPregled, plan: pocetnaPlan, slanje: pocetnaSlanje })[tab]();
 }
 /** Kamo idu datoteke ispuštene/zalijepljene izvan zona: otvoreni termin ili novi element vidljivosti. */
 function ciljUmetanja() {
@@ -916,6 +916,12 @@ function pregledGreska(el, e) {
   el.innerHTML = '<div class="obavijest warn">' + esc(/Nepoznata akcija/.test(e.message) ? 'Brojke će se prikazati kad se objavi nova verzija API-ja (Apps Script).' : e.message) + '</div>';
 }
 
+/* ─── Plan: interni mjesečni plan koordinatorice – zasebna stranica plan.html, nije povezan s bazom ni API-jem ─── */
+function pocetnaPlan() {
+  S.naPromjenuReda = null;
+  $('#app').innerHTML = '<p class="muted small">Interni plan radionica do 24. 5. 2027. Samo za koordinatoricu – ne čita i ne mijenja bazu, kalendar ni Drive.</p>' +
+    '<iframe src="plan.html" title="Interni plan" style="width:100%;height:calc(100vh - 190px);min-height:600px;border:0;border-radius:12px;background:#fff"></iframe>';
+}
 function pocetnaHodogram() {
   S.naPromjenuReda = null;
   $('#app').innerHTML = '<div class="naslovTaba"><h2>Hodogram i pokazatelji</h2></div>' +
