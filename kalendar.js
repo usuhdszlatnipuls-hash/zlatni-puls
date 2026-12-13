@@ -401,7 +401,7 @@ const KAL = (() => {
           ${t ? `<option value="jedan" selected>Samo odabrana: ${U.esc(t.naziv)} ${U.hr(t.datum)}</option>` : ''}
           ${[...new Set(svi.map(e => e.datum))].map(x => `<option value="d:${x}">${U.hr(x)} (${svi.filter(e => e.datum === x).length})</option>`).join('')}
         </select></label>
-        <div class="akcije"><button class="btn" id="plPdf">PDF (za ispis)</button><button class="btn sec" id="plDoc">Word (.doc)</button></div>`);
+        <div class="akcije"><button class="btn" id="plPdf">PDF (za ispis)</button><button class="btn sec" id="plDoc">Word (.docx)</button></div>`);
       const odabrani = () => { const r = document.getElementById('plRaspon').value; return r === 'mj' ? svi : r === 'jedan' ? [t] : svi.filter(e => e.datum === r.slice(2)); };
       document.getElementById('plPdf').onclick = async () => otvoriIspis(await potpisneHtml(odabrani()), 'Potpisne_liste_' + imeMj(), false);
       document.getElementById('plDoc').onclick = async () => potpisneWord(odabrani(), 'Potpisne_liste_' + imeMj());
@@ -433,37 +433,84 @@ const KAL = (() => {
     return trakaV2 ? 'traka-v2.png' : 'traka.png';
   }
 
-  /* Potpisna lista: Rbr, Ime i prezime, Datum rođenja, Potpis; lokacija s adresom; potpisuje samo koordinatorica. */
-  async function potpisneHtml(lista, zaWord) {
+  /* Potpisna lista: 2 stranice (redovi 1–15 i 16–30), Rbr, Ime i prezime, Datum rođenja, Potpis; lokacija s adresom;
+     potpisuje samo koordinatorica; traka vidljivosti u podnožju svake stranice; „Stranica 1/2”, „Stranica 2/2”. */
+  const PL_PO_STR = 15, PL_STR = 2;
+  async function potpisneHtml(lista) {
     const tr = await traka();
-    const logo = zaWord ? 'logo.jpg' : await U.slikaUrl('logo.jpg'), trakaSrc = zaWord ? tr : await U.slikaUrl(tr);
-    const tekst = tr === 'traka.png' ? `<div style="font-size:7pt;margin-top:4px;text-align:center">${U.esc(ZZ.DISCLAIMER)}</div>` : '';
-    return lista.map((e, ix) => {
-      const a = ZZ.akt(e.sifra); const n = +e.redaka || a.redaka || 15;
-      const red = (l, v) => `<tr><td style="font-weight:bold;width:26%;padding:4px 0;font-family:Calibri,Arial;font-size:11pt">${l}</td><td style="border-bottom:1px solid #000;font-family:Calibri,Arial;font-size:11pt">${U.esc(v)}</td></tr>`;
-      const glava = `<table style="width:100%;border-collapse:collapse"><tr><td><img src="${logo}" style="height:58px" height="58"></td><td style="text-align:right;font-size:9pt;color:#0f2f6b;font-family:Calibri,Arial">UDRUGA SINDIKATA UMIROVLJENIKA HRVATSKE DUGO SELO<br>Projekt „Zlatni puls” · SF.3.4.08.06.0086</td></tr></table>
-        <p style="text-align:center;font-weight:bold;font-size:15pt;margin:16px 0 12px;font-family:Calibri,Arial">POTPISNA LISTA</p>
-        <table style="width:100%;margin-bottom:12px;border-collapse:collapse">${red('Naziv aktivnosti:', (a.s === 'OST' ? '' : a.s + ' ') + (e.naziv || a.naziv))}${red('Datum:', U.hr2(e.datum))}${red('Vrijeme:', 'od ' + (e.od || '____') + ' do ' + (e.do || '____'))}${red('Lokacija:', lokacijaAdresa(e.lokacija))}${red('Voditelj aktivnosti:', e.voditelj || '')}</table>`;
-      const tab = `<table style="width:100%;border-collapse:collapse;font-size:10.5pt;font-family:Calibri,Arial">
-          <tr>${['Rbr', 'Ime i prezime', 'Datum rođenja', 'Potpis'].map((h, i) => `<th style="border:1px solid #000;padding:4px;background:#DCE3F3;width:${[7, 43, 20, 30][i]}%">${h}</th>`).join('')}</tr>
-          ${Array.from({ length: n }, (_, i) => `<tr><td style="border:1px solid #000;padding:3px;text-align:center;height:26px">${i + 1}.</td><td style="border:1px solid #000"></td><td style="border:1px solid #000"></td><td style="border:1px solid #000"></td></tr>`).join('')}
-        </table>
-        <table style="width:100%;margin-top:22px"><tr><td style="width:45%"></td><td style="font-family:Calibri,Arial;font-size:11pt">Koordinatorica: Kristina Kordina<br><br>_______________________________</td></tr></table>`;
-      const noga = `<div style="text-align:center;margin-top:${zaWord ? 18 : 0}px"><img src="${trakaSrc}" style="width:92%" width="620">${tekst}</div>`;
-      if (zaWord) return (ix ? '<br clear="all" style="page-break-before:always">' : '') + glava + tab + noga;
-      return `<div class="str" style="position:relative;min-height:270mm;padding:4mm 8mm;font-family:Calibri,Arial;font-size:11pt">${glava}${tab}
-        <div style="position:absolute;bottom:4mm;left:8mm;right:8mm">${noga}</div></div>`;
+    const logo = await U.slikaUrl('logo.jpg'), trakaSrc = await U.slikaUrl(tr);
+    const tekst = tr === 'traka.png' ? `<div style="font-size:6.5pt;margin-top:2px;text-align:center">${U.esc(ZZ.DISCLAIMER)}</div>` : '';
+    return lista.map(e => {
+      const a = ZZ.akt(e.sifra);
+      const red = (l, v) => `<tr><td style="font-weight:bold;width:24%;padding:2px 0">${l}</td><td style="border-bottom:1px solid #000">${U.esc(v)}</td></tr>`;
+      const glava = `<table style="width:100%;border-collapse:collapse"><tr><td style="width:70px"><img src="${logo}" style="width:54px;height:54px;object-fit:contain" width="54" height="54"></td><td style="text-align:right;font-size:8.5pt;color:#0f2f6b">UDRUGA SINDIKATA UMIROVLJENIKA HRVATSKE DUGO SELO<br>Projekt „Zlatni puls” · SF.3.4.08.06.0086</td></tr></table>
+        <div style="text-align:center;font-weight:bold;font-size:14pt;margin:8px 0 6px">POTPISNA LISTA</div>
+        <table style="width:100%;margin-bottom:8px;border-collapse:collapse;font-size:10.5pt">${red('Naziv aktivnosti:', (a.s === 'OST' ? '' : a.s + ' ') + (e.naziv || a.naziv))}${red('Datum:', U.hr2(e.datum))}${red('Vrijeme:', 'od ' + (e.od || '____') + ' do ' + (e.do || '____'))}${red('Lokacija:', lokacijaAdresa(e.lokacija))}${red('Voditelj aktivnosti:', e.voditelj || '')}</table>`;
+      let html = '';
+      for (let p = 1; p <= PL_STR; p++) {
+        const od = (p - 1) * PL_PO_STR + 1;
+        const tab = `<table style="width:100%;border-collapse:collapse;font-size:10pt">
+          <tr>${['Rbr', 'Ime i prezime', 'Datum rođenja', 'Potpis'].map((h, k) => `<th style="border:1px solid #000;padding:3px;background:#DCE3F3;width:${[7, 43, 20, 30][k]}%">${h}</th>`).join('')}</tr>
+          ${Array.from({ length: PL_PO_STR }, (_, k) => `<tr><td style="border:1px solid #000;text-align:center;height:30px;padding:0">${od + k}.</td><td style="border:1px solid #000"></td><td style="border:1px solid #000"></td><td style="border:1px solid #000"></td></tr>`).join('')}
+        </table>`;
+        const potpis = p === PL_STR ? `<table style="width:100%;margin-top:14px;font-size:10.5pt"><tr><td style="width:50%"></td><td>Koordinatorica: Kristina Kordina<br><br>_______________________________</td></tr></table>` : '';
+        html += `<div class="str" style="position:relative;height:277mm;box-sizing:border-box;padding:3mm 8mm 0;font-family:Calibri,Arial;font-size:10.5pt;overflow:hidden">${glava}${tab}${potpis}
+          <div style="position:absolute;bottom:2mm;left:8mm;right:8mm;text-align:center"><img src="${trakaSrc}" style="width:88%">${tekst}<div style="font-size:8.5pt;text-align:right;margin-top:2px">Stranica ${p}/${PL_STR}</div></div></div>`;
+      }
+      return html;
     }).join('');
   }
+
+  /* Word: pravi .docx – zaglavlje (logo + podaci aktivnosti), podnožje (traka v2 + Stranica X/Y), tablica 1–30 */
   async function potpisneWord(lista, naziv) {
     const tr = await traka();
-    const body = await potpisneHtml(lista, true);
-    const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>Potpisne liste</title>
-      <!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View></w:WordDocument></xml><![endif]-->
-      <style>@page WordSection1{size:595.3pt 841.9pt;margin:28pt 34pt 28pt 34pt} div.WordSection1{page:WordSection1} td,th,p{font-family:Calibri}</style></head>
-      <body><div class="WordSection1">${body}</div></body></html>`;
-    const slike = { 'logo.jpg': 'logo.jpg' }; slike[tr] = tr;
-    U.preuzmi(await DOC.wordMhtml(html, slike), naziv + '.doc');
+    const bin = async u => new Uint8Array(await (await fetch(u)).arrayBuffer());
+    const logoB = await bin('logo.jpg'), trakaB = await bin(tr);
+    const tdim = await new Promise(res => { const im = new Image(); im.onload = () => res([im.naturalWidth, im.naturalHeight]); im.src = URL.createObjectURL(new Blob([trakaB])); });
+    const x = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"';
+    const run = (t, o) => `<w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/>${o && o.b ? '<w:b/>' : ''}${o && o.c ? `<w:color w:val="${o.c}"/>` : ''}<w:sz w:val="${(o && o.sz) || 21}"/></w:rPr><w:t xml:space="preserve">${x(t)}</w:t></w:r>`;
+    const par = (runs, o) => `<w:p><w:pPr><w:spacing w:before="${(o && o.pre) || 0}" w:after="${(o && o.post) || 0}"/>${o && o.jc ? `<w:jc w:val="${o.jc}"/>` : ''}</w:pPr>${runs}</w:p>`;
+    const slika = (rid, id, cx, cy) => `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${id}" name="Slika${id}"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${id}" name="Slika${id}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+    const fld = f => `<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> ${f} </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>`;
+    const rub = '<w:top w:val="single" w:sz="6" w:color="000000"/><w:left w:val="single" w:sz="6" w:color="000000"/><w:bottom w:val="single" w:sz="6" w:color="000000"/><w:right w:val="single" w:sz="6" w:color="000000"/>';
+    const cell = (w, inner, o) => `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${o && o.rub ? `<w:tcBorders>${rub}</w:tcBorders>` : ''}${o && o.bg ? `<w:shd w:val="clear" w:color="auto" w:fill="${o.bg}"/>` : ''}${o && o.dno ? '<w:tcBorders><w:bottom w:val="single" w:sz="6" w:color="000000"/></w:tcBorders>' : ''}<w:vAlign w:val="center"/></w:tcPr>${inner}</w:tc>`;
+    const zip = new JSZip();
+    const logoCx = 576000, trCx = 6120000, trCy = Math.round(trCx * tdim[1] / tdim[0]);
+    // podnožje (zajedničko)
+    zip.file('word/footer1.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr ${W}>${par(slika('rIdT', 900, trCx, trCy), { jc: 'center' })}${tr === 'traka.png' ? par(run(ZZ.DISCLAIMER, { sz: 13 }), { jc: 'center' }) : ''}${par(run('Stranica ', { sz: 17 }) + fld('PAGE') + run('/' + PL_STR, { sz: 17 }), { jc: 'right' })}</w:ftr>`);
+    zip.file('word/_rels/footer1.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdT" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/traka.png"/></Relationships>`);
+    zip.file('word/media/traka.png', trakaB); zip.file('word/media/logo.jpg', logoB);
+    let rels = '<Relationship Id="rIdF1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>';
+    const sekcije = [];
+    lista.forEach((e, i) => {
+      const a = ZZ.akt(e.sifra), h = i + 1;
+      const podaci = [['Naziv aktivnosti:', (a.s === 'OST' ? '' : a.s + ' ') + (e.naziv || a.naziv)], ['Datum:', U.hr2(e.datum)], ['Vrijeme:', 'od ' + (e.od || '____') + ' do ' + (e.do || '____')], ['Lokacija:', lokacijaAdresa(e.lokacija)], ['Voditelj aktivnosti:', e.voditelj || '']];
+      const tPod = `<w:tbl><w:tblPr><w:tblW w:w="9638" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid><w:gridCol w:w="2300"/><w:gridCol w:w="7338"/></w:tblGrid>${podaci.map(([l, v]) => `<w:tr><w:trPr><w:trHeight w:val="300"/></w:trPr>${cell(2300, par(run(l, { b: 1 })))}${cell(7338, par(run(v)), { dno: 1 })}</w:tr>`).join('')}</w:tbl>`;
+      const tGlava = `<w:tbl><w:tblPr><w:tblW w:w="9638" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid><w:gridCol w:w="1400"/><w:gridCol w:w="8238"/></w:tblGrid><w:tr>${cell(1400, par(slika('rIdL', 800 + h, logoCx, logoCx)))}${cell(8238, par(run('UDRUGA SINDIKATA UMIROVLJENIKA HRVATSKE DUGO SELO', { sz: 17, c: '0F2F6B' }), { jc: 'right' }) + par(run('Projekt „Zlatni puls” · SF.3.4.08.06.0086', { sz: 17, c: '0F2F6B' }), { jc: 'right' }))}</w:tr></w:tbl>`;
+      zip.file(`word/header${h}.xml`, `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr ${W}>${tGlava}${par(run('POTPISNA LISTA', { b: 1, sz: 28 }), { jc: 'center', pre: 80, post: 80 })}${tPod}${par('', { post: 60 })}</w:hdr>`);
+      zip.file(`word/_rels/header${h}.xml.rels`, `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdL" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/logo.jpg"/></Relationships>`);
+      rels += `<Relationship Id="rIdH${h}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header${h}.xml"/>`;
+      const sir = [680, 4140, 1930, 2888];
+      const zag = `<w:tr><w:trPr><w:tblHeader/><w:trHeight w:val="360"/></w:trPr>${['Rbr', 'Ime i prezime', 'Datum rođenja', 'Potpis'].map((t, k) => cell(sir[k], par(run(t, { b: 1, sz: 20 }), { jc: 'center' }), { rub: 1, bg: 'DCE3F3' })).join('')}</w:tr>`;
+      let redovi = '';
+      for (let r = 1; r <= PL_PO_STR * PL_STR; r++) redovi += `<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="480" w:hRule="exact"/></w:trPr>${cell(sir[0], par(run(r + '.', { sz: 20 }), { jc: 'center' }), { rub: 1 })}${[1, 2, 3].map(k => cell(sir[k], par(''), { rub: 1 })).join('')}</w:tr>` + (r === PL_PO_STR ? '' : '');
+      // prijelom stranice nakon 15. retka: tablicu dijelimo na dvije
+      const tab = (odR, doR) => `<w:tbl><w:tblPr><w:tblW w:w="9638" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>${sir.map(w => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>${zag}${redovi.split('</w:tr>').filter(String).slice(odR - 1, doR).map(z => z + '</w:tr>').join('')}</w:tbl>`;
+      const sectPr = `<w:sectPr><w:headerReference w:type="default" r:id="rIdH${h}"/><w:footerReference w:type="default" r:id="rIdF1"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="3970" w:right="1134" w:bottom="2550" w:left="1134" w:header="420" w:footer="300" w:gutter="0"/><w:pgNumType w:start="1"/></w:sectPr>`;
+      const tijelo = tab(1, PL_PO_STR) + `<w:p><w:r><w:br w:type="page"/></w:r></w:p>` + tab(PL_PO_STR + 1, PL_PO_STR * PL_STR) +
+        par('', { post: 200 }) + par(run('Koordinatorica: Kristina Kordina'), { jc: 'right' }) + par('', { post: 120 }) + par(run('_______________________________'), { jc: 'right' });
+      sekcije.push({ tijelo, sectPr });
+    });
+    const body = sekcije.map((s, i) => i < sekcije.length - 1 ? s.tijelo + `<w:p><w:pPr>${s.sectPr}</w:pPr></w:p>` : s.tijelo + s.sectPr).join('');
+    zip.file('word/document.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${W}><w:body>${body}</w:body></w:document>`);
+    zip.file('word/_rels/document.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels}</Relationships>`);
+    zip.file('[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>${lista.map((_, i) => `<Override PartName="/word/header${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>`).join('')}<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/></Types>`);
+    zip.file('_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/></Relationships>`);
+    const t = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+    zip.file('docProps/core.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>Potpisna lista</dc:title><dc:creator>Kristina Kordina</dc:creator><cp:lastModifiedBy>Kristina Kordina</cp:lastModifiedBy><dcterms:created xsi:type="dcterms:W3CDTF">${t}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${t}</dcterms:modified></cp:coreProperties>`);
+    zip.file('docProps/app.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Microsoft Office Word</Application></Properties>`);
+    U.preuzmi(await zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', compression: 'DEFLATE' }), naziv + '.docx');
   }
 
   return { init, render, st, zapisi, istina, bojaZapisa, otvoriIspis, mjZapisi, potpisneHtml, potpisneWord };
