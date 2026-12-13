@@ -3,7 +3,7 @@
    Provedba aktivnosti · Komunikacija i vidljivost · Prijave na aktivnosti
    Sve se sprema na mobitel i šalje na Drive kad ima interneta.
    ═══════════════════════════════════════════════════════════════════════ */
-var VERZIJA_APP = '2026-12-13';
+var VERZIJA_APP = '2026-12-13b';
 var DANI = ['nedjelja', 'ponedjeljak', 'utorak', 'srijeda', 'četvrtak', 'petak', 'subota'];
 var MJ = ['siječanj', 'veljača', 'ožujak', 'travanj', 'svibanj', 'lipanj', 'srpanj', 'kolovoz', 'rujan', 'listopad', 'studeni', 'prosinac'];
 var MJ_GEN = ['siječnja', 'veljače', 'ožujka', 'travnja', 'svibnja', 'lipnja', 'srpnja', 'kolovoza', 'rujna', 'listopada', 'studenoga', 'prosinca'];
@@ -337,7 +337,7 @@ function karticaTermina(t, i, red) {
     if (p.video) chips += '<span class="chip ' + (s.video >= 1 ? 'ok' : 'bad') + '">Video ' + s.video + '</span>';
     chips += '<span class="chip ' + (s.potpisne >= 1 ? 'ok' : 'bad') + '">Lista ' + s.potpisne + '</span>';
     if (p.upitnik) chips += '<span class="chip ' + ((s.upitnici || 0) >= 1 ? 'ok' : 'bad') + '">Upitnik ' + (s.upitnici || 0) + '</span>';
-    chips += '<span class="chip ' + (s.izvjesce ? 'ok' : (p.izvjesce ? 'bad' : 'warn')) + '">Izvješće ' + (s.izvjesce ? '✓' : '–') + '</span>';
+    chips += '<span class="chip ' + (s.izvjesce ? 'ok' : (p.izvjesce ? 'bad' : 'warn')) + '">' + (p.vrsta === 'grupna' ? 'Priprema ' : 'Izvještaj ') + (s.izvjesce ? '✓' : '–') + '</span>';
     if (s.duplikata) chips += '<span class="chip bad">❗ ista foto/video ' + s.duplikata + '</span>';
   } else chips += '<span class="chip">Još ništa predano</span>';
   if (red.length) chips += '<span class="chip gold">Na mobitelu čeka ' + red.length + '</span>';
@@ -358,11 +358,11 @@ function pregledMjeseca() {
     var red = function (t) {
       var f = nedostajeTerminu(t);
       return '<li data-k="' + esc(t.kljuc) + '"><span class="ime"><b>' + kratkiDatum(t.datum) + ' ' + esc(t.pocetak) + '</b> ' + esc(t.kratko || t.aktivnost) + ' · ' + esc(t.lokacija) +
-        '<br><span class="muted small">' + (f.length ? 'Nedostaje: ' + f.join(', ') : 'Čeka pripremu i izvješće') + '</span></span>' + I.desno + '</li>';
+        '<br><span class="muted small">' + (f.length ? 'Nedostaje: ' + f.join(', ') : (potrebno(t.sifra).vrsta === 'grupna' ? 'Čeka pripremu' : 'Čeka izvještaj')) + '</span></span>' + I.desno + '</li>';
     };
     $('#pl').innerHTML = '<div class="card"><h3>Nepotpuno (' + nep.length + ')</h3>' + (nep.length ? '<ul class="popis">' + nep.map(red).join('') + '</ul>' : '<p class="muted">Sve održane aktivnosti imaju dokaze. 🎉</p>') + '</div>' +
-      '<div class="card"><h3>Dokazi predani, čeka se izvješće (' + bezIzv.length + ')</h3>' + (bezIzv.length ? '<ul class="popis">' + bezIzv.map(red).join('') + '</ul>' : '<p class="muted">Nema.</p>') +
-      '<p class="muted small">Pripremu i izvješće piše Claude u tjednom zadatku i sprema ih u mapu termina. Info kutak: potpisna lista, upitnik i izvještaj; savjetovanje: potpisna lista i izvještaj (bez fotografija i videa).</p></div>' +
+      '<div class="card"><h3>Dokazi predani, čeka se priprema / izvještaj (' + bezIzv.length + ')</h3>' + (bezIzv.length ? '<ul class="popis">' + bezIzv.map(red).join('') + '</ul>' : '<p class="muted">Nema.</p>') +
+      '<p class="muted small">Za radionice Claude u tjednom zadatku piše samo <b>pripremu</b> (na temelju fotografija i videa: što se i kako radilo) i na kraju broj prisutnih – muškarci i žene; zasebnog izvještaja nema. Info kutak: potpisna lista, upitnik i izvještaj; savjetovanje: potpisna lista i izvještaj (bez fotografija i videa).</p></div>' +
       '<div class="card"><h3>Iste fotografije i videi</h3><p class="muted small">Provjerava cijeli Disk projekta: ista datoteka (isti sadržaj) u više termina ili dvaput u istom terminu.</p><div class="btnrow one"><button class="btn ghost" id="dupProvjeri">❗ Provjeri duple fotografije i videe</button></div><div id="dupRez"></div></div>';
     $('#dupProvjeri').onclick = function () {
       $('#dupRez').innerHTML = '<div class="spinner"></div>';
@@ -410,7 +410,7 @@ function crtajTermin(t) {
       var cekaV = function (v) { return redV(v).filter(function (q) { return q.status !== 'gotovo'; }).length; };
       var html = '';
       var pt = potrebno(t.sifra), nedost = nedostajeTerminu({ sifra: t.sifra, stanje: s });
-      if (!nedost.length) html += '<div class="obavijest ok">' + (pt.vrsta === 'grupna' ? 'Predano: fotografije, video i potpisna lista.' + (s.izvjesce ? ' Priprema i izvješće su u mapi.' : ' Pripremu i izvješće napisat će Claude u tjednom zadatku.') : 'Predano sve što je potrebno (' + pt.naziv.toLowerCase() + ').') + '</div>';
+      if (!nedost.length) html += '<div class="obavijest ok">' + (pt.vrsta === 'grupna' ? 'Predano: fotografije, video i potpisna lista.' + (s.izvjesce ? ' Priprema je u mapi.' : ' Pripremu (s brojem prisutnih muškaraca i žena) napisat će Claude u tjednom zadatku.') : 'Predano sve što je potrebno (' + pt.naziv.toLowerCase() + ').') + '</div>';
       else if (pt.vrsta !== 'grupna') html += '<div class="obavijest info"><b>' + esc(pt.naziv) + '</b> – prema Uputama potrebno je: potpisna lista' + (pt.upitnik ? ', kratki upitnik ili izjava korisnika' : '') + ' i izvještaj' + (pt.vrsta === 'info' ? ' o informiranju' : ' o savjetovanju') + ' s naznakom područja. Fotografije i video nisu potrebni.<br>Nedostaje: ' + esc(nedost.join(', ')) + '</div>';
       var dup = dat.filter(function (d) { return d.duplikat; });
       if (dup.length) html += '<div class="obavijest bad"><b>❗ Ista fotografija/video već postoji:</b><br>' + dup.map(function (d) {
@@ -438,7 +438,7 @@ function crtajTermin(t) {
       if (pt.vrsta === 'grupna') {
       html += '<section class="card sekcija"><div class="glava"><span class="ikona">' + I.kal + '</span><div class="t"><h3>Kalendar aktivnosti</h3><div class="muted">Mjesečni kalendar kopira se u mapu automatski</div></div>' +
         '<span class="brojac ' + (s.kalendar || kal.length ? 'ok' : 'warn') + '">' + (s.kalendar || kal.length ? '✓' : 'čeka') + '</span></div>' + popisDatoteka(kal, I.kal) + '</section>';
-      html += '<section class="card sekcija"><div class="glava"><span class="ikona">' + I.izv + '</span><div class="t"><h3>Priprema i izvješće</h3><div class="muted">Piše Claude kad su dokazi predani</div></div>' +
+      html += '<section class="card sekcija"><div class="glava"><span class="ikona">' + I.izv + '</span><div class="t"><h3>Priprema</h3><div class="muted">Piše Claude iz fotografija i videa; na kraju broj prisutnih (muškarci, žene)</div></div>' +
         '<span class="brojac ' + (s.izvjesce || izv.length ? 'ok' : 'warn') + '">' + (s.izvjesce || izv.length ? '✓' : 'čeka') + '</span></div>' + popisDatoteka(izv, I.izv) + '</section>';
       }
       html += sekcija('napomena', I.olovka, 'Napomena / obrazloženje', 'Nije obavezno – npr. „aktivnost je provodila koordinatorica umjesto voditelja”', '',

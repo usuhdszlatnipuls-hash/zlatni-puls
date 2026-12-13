@@ -12,7 +12,19 @@ const KAL = (() => {
     return true;
   }
   const naDan = iso => zapisi().filter(e => e.datum === iso && vidljiv(e)).sort((a, b) => U.min(a.od) - U.min(b.od));
-  function bojaZapisa(e) { return ZZ.boja(e.boja || ZZ.akt(e.sifra).boja); }
+  /* Boje (dogovor 13.12.2026.): info kutak sivo; savjetovanja (i nutricionističko) žuto; društveno-korisne crveno;
+     ostalo po mjestu – Dugo Selo plavo, Rugvica ljubičasto, Brckovljani žuto. */
+  function bojaZapisa(e) {
+    const a = ZZ.akt(e.sifra), s = String(e.sifra || ''), naz = (e.naziv || '') + ' ' + (a.naziv || '');
+    if (a.grupa === 'A4' || /^A4|^IK/i.test(s) || /info kutak/i.test(e.naziv || '')) return ZZ.boja('siva');
+    if (a.grupa === 'A3' || /^A3/i.test(s) || /savjetovanj/i.test(e.naziv || '')) return ZZ.boja('žuta');
+    if (/^A2\.2\.6/.test(s) || /društveno[- ]korisn/i.test(naz)) return ZZ.boja('crvena');
+    const m = ((e.lok || '') + ' ' + (ZZ.lokZa(e.lokacija) || '') + ' ' + (e.lokacija || '')).toLowerCase();
+    if (/rugvic|črnec|crnec/.test(m)) return ZZ.boja('ljubičasta');
+    if (/brckovljan|štakorov|stakorov|prikraj/.test(m)) return ZZ.boja('žuta');
+    if (/dugo selo|zorića|zorica|kažotić|kazotic|gromovi|gdck|guu|suh|mambe/.test(m)) return ZZ.boja('plava');
+    return ZZ.boja(e.boja || a.boja);
+  }
 
   function rasponMjeseca(d) {
     const p = new Date(d.getFullYear(), d.getMonth(), 1); const z = new Date(d.getFullYear(), d.getMonth() + 1, 0);

@@ -22,7 +22,9 @@ const ZZ = {
     { k: 'pistacija', bg: '#E2EFCB', rub: '#9DBE63' },
     { k: 'bež',       bg: '#F2E6D8', rub: '#C8A882' },
     { k: 'perivinkl', bg: '#DCE3FB', rub: '#8A9BE0' },
-    { k: 'siva',      bg: '#E9E9EC', rub: '#A3A3AD' }
+    { k: 'siva',      bg: '#E9E9EC', rub: '#A3A3AD' },
+    { k: 'ljubičasta', bg: '#E8DCF7', rub: '#7B4BC4' },
+    { k: 'crvena',    bg: '#F9D6D6', rub: '#D9534F' }
   ],
 
   /* Mjesta održavanja; lok = lokacija u listu Termini (Dugo Selo / Brckovljani / Rugvica / Online) */
