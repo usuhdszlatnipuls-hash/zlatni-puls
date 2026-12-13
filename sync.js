@@ -125,11 +125,11 @@ ZP.napredak = function (q, p) { q.napredak = p; ZP.obavijesti(q); };
 
 /** Mapa termina na Driveu (stvara se pri prvom slanju) – pamti se na mobitelu. */
 ZP.mapaTermina = function (t) {
-  return ZP.kesUzmi('mapa2_' + t.kljuc).then(function (m) {
+  return ZP.kesUzmi('mapa3_' + t.kljuc).then(function (m) {
     if (m && m.folderId) return m;
     return ZP.api('otvoriTermin', t).then(function (info) {
       var m2 = { folderId: info.folderId, folderUrl: info.folderUrl, prefiks: info.prefiks, prefiksPotpisne: info.prefiksPotpisne, nazivMape: info.nazivMape, putanja: info.putanja };
-      return ZP.kesSpremi('mapa2_' + t.kljuc, m2).then(function () { return m2; });
+      return ZP.kesSpremi('mapa3_' + t.kljuc, m2).then(function () { return m2; });
     });
   });
 };
