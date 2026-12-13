@@ -3,7 +3,7 @@
    Provedba aktivnosti · Komunikacija i vidljivost · Prijave na aktivnosti
    Sve se sprema na mobitel i šalje na Drive kad ima interneta.
    ═══════════════════════════════════════════════════════════════════════ */
-var VERZIJA_APP = '2026-12-13c';
+var VERZIJA_APP = '2026-12-13d';
 var DANI = ['nedjelja', 'ponedjeljak', 'utorak', 'srijeda', 'četvrtak', 'petak', 'subota'];
 var MJ = ['siječanj', 'veljača', 'ožujak', 'travanj', 'svibanj', 'lipanj', 'srpanj', 'kolovoz', 'rujan', 'listopad', 'studeni', 'prosinac'];
 var MJ_GEN = ['siječnja', 'veljače', 'ožujka', 'travnja', 'svibnja', 'lipnja', 'srpnja', 'kolovoza', 'rujna', 'listopada', 'studenoga', 'prosinca'];
@@ -64,6 +64,32 @@ function lijepDatum(s) { var d = odYmd(s); return DANI[d.getDay()] + ', ' + d.ge
 function kratkiDatum(s) { var d = odYmd(s); return d.getDate() + '.' + (d.getMonth() + 1) + '.'; }
 function mb(b) { return (b / 1048576).toFixed(b > 10485760 ? 0 : 1) + ' MB'; }
 function norm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').trim(); }
+/* Duplikat koji je zapravo ista datoteka istog termina pod starim imenom (prije preimenovanja 7.12.) ne prikazuje se. */
+var STARE_SIFRE = { KR: 'A2.2.1', SR: 'A2.2.2', KIR: 'A2.2.4', RIR: 'A2.2.5', RZK: 'A2.2.7', RMP: 'A2.1.1', RIP: 'A2.1.2', IK: 'A4', IK1: 'A4', IK2: 'A4', IK3: 'A4' };
+function datumIzImena_(x) { var m = String(x || '').match(/(\d{1,2})\.(\d{1,2})\.(20\d\d)/); return m ? (+m[1]) + '.' + (+m[2]) + '.' + m[3] : ''; }
+function staroImeIstogTermina_(t, y) {
+  if (!t || !y || y.istaMapa) return false;
+  var ime = String(y.naziv || ''), mapa = String(y.mapa || '');
+  var star = /^[A-Za-z0-9.]+_[^ ]+_\d{1,2}\.\d{1,2}\.20\d\d/;
+  var izvor = star.test(ime) ? ime : (star.test(mapa) ? mapa : '');
+  if (!izvor) return false;
+  var d = odYmd(t.datum), td = d.getDate() + '.' + (d.getMonth() + 1) + '.' + d.getFullYear();
+  if (datumIzImena_(izvor) !== td) return false;
+  var dijelovi = izvor.split('_'), pref = dijelovi[0].toUpperCase().replace(/\.$/, ''), mj = norm(dijelovi[1] || '');
+  var sif = STARE_SIFRE[pref];
+  if (sif && String(t.sifra || '').indexOf(sif) !== 0) return false;
+  var gdje = norm([t.lokacija, t.mjesto, t.kratko, t.aktivnost].join(' ')).replace(/\s+/g, '');
+  if (mj && mj !== 'ds' && gdje.indexOf(mj.replace(/\s+/g, '')) < 0) return false;
+  return true;
+}
+function ocistiDuplikate_(t, dat) {
+  (dat || []).forEach(function (d) {
+    if (!d.duplikat) return;
+    var ost = d.duplikat.filter(function (y) { return !staroImeIstogTermina_(t, y); });
+    if (ost.length) d.duplikat = ost; else delete d.duplikat;
+  });
+  return dat;
+}
 function toast(t, ms) {
   var el = document.createElement('div'); el.className = 'toast'; el.textContent = t;
   document.body.appendChild(el); setTimeout(function () { el.remove(); }, ms || 2800);
@@ -338,7 +364,6 @@ function karticaTermina(t, i, red) {
     chips += '<span class="chip ' + (s.potpisne >= 1 ? 'ok' : 'bad') + '">Lista ' + s.potpisne + '</span>';
     if (p.upitnik) chips += '<span class="chip ' + ((s.upitnici || 0) >= 1 ? 'ok' : 'bad') + '">Upitnik ' + (s.upitnici || 0) + '</span>';
     chips += '<span class="chip ' + (s.izvjesce ? 'ok' : (p.izvjesce ? 'bad' : 'warn')) + '">' + (p.vrsta === 'grupna' ? 'Priprema ' : 'Izvještaj ') + (s.izvjesce ? '✓' : '–') + '</span>';
-    if (s.duplikata) chips += '<span class="chip bad">❗ ista foto/video ' + s.duplikata + '</span>';
   } else chips += '<span class="chip">Još ništa predano</span>';
   if (red.length) chips += '<span class="chip gold">Na mobitelu čeka ' + red.length + '</span>';
   return '<button class="card termin ' + cls + '" id="t' + i + '"><div class="red1"><span class="naziv">' + esc(t.kratko || t.aktivnost) + '</span>' +
@@ -404,7 +429,7 @@ function crtajTermin(t) {
     .then(function (r) {
       if (S.termin !== t) return;
       var st = r[0] || { datoteke: [], stanje: t.stanje || { fotografije: 0, video: 0, potpisne: 0, izvjesce: false, kalendar: false } };
-      var mapa = r[1], red = r[2], s = st.stanje, dat = st.datoteke || [];
+      var mapa = r[1], red = r[2], s = st.stanje, dat = ocistiDuplikate_(t, st.datoteke || []);
       var vrste = function (v) { return dat.filter(function (d) { return d.vrsta === v; }); };
       var redV = function (v) { return red.filter(function (q) { return (q.tip === 'datoteka' && q.vrsta === v) || (v === 'napomena' && q.tip === 'napomena'); }); };
       var cekaV = function (v) { return redV(v).filter(function (q) { return q.status !== 'gotovo'; }).length; };
@@ -413,7 +438,7 @@ function crtajTermin(t) {
       if (!nedost.length) html += '<div class="obavijest ok">' + (pt.vrsta === 'grupna' ? 'Predano: fotografije, video i potpisna lista.' + (s.izvjesce ? ' Priprema je u mapi.' : ' Pripremu (s brojem prisutnih muškaraca i žena) napisat će Claude u tjednom zadatku.') : 'Predano sve što je potrebno (' + pt.naziv.toLowerCase() + ').') + '</div>';
       else if (pt.vrsta !== 'grupna') html += '<div class="obavijest info"><b>' + esc(pt.naziv) + '</b> – prema Uputama potrebno je: potpisna lista' + (pt.upitnik ? ', kratki upitnik ili izjava korisnika' : '') + ' i izvještaj' + (pt.vrsta === 'info' ? ' o informiranju' : ' o savjetovanju') + ' s naznakom područja. Fotografije i video nisu potrebni.<br>Nedostaje: ' + esc(nedost.join(', ')) + '</div>';
       var dup = dat.filter(function (d) { return d.duplikat; });
-      if (dup.length) html += '<div class="obavijest bad"><b>❗ Ista fotografija/video već postoji:</b><br>' + dup.map(function (d) {
+      if (dup.length) html += '<div class="obavijest warn"><b>Ista fotografija/video postoji i u drugom terminu:</b><br>' + dup.map(function (d) {
         return esc(d.naziv) + ' = ' + d.duplikat.map(function (y) { return (y.istaMapa ? 'u ovoj mapi: ' : (y.datum ? y.datum + ' – ' : '')) + esc(y.mapa) + ' / ' + esc(y.naziv); }).join('; ');
       }).join('<br>') + '</div>';
       else if (!naMrezi()) html += '<div class="obavijest warn">Nema interneta – sve što dodate sprema se na mobitel i šalje se samo čim se spojite. Mapa na Driveu stvorit će se automatski.</div>';
@@ -506,7 +531,7 @@ function popisDatoteka(dat, ikona) {
 function sekcija(vrsta, ikona, naslov, opis, brojac, gumbi, datoteke, red, dodatak) {
   var li = datoteke.map(function (d) {
     return '<li><span class="ph">' + ikona + '</span><span class="ime"><a href="' + d.url + '" target="_blank" rel="noopener">' + esc(d.naziv) + '</a>' +
-      (d.duplikat ? ' <b style="color:var(--bad)" title="Ista datoteka postoji i drugdje">❗</b><br><span class="small" style="color:var(--bad)">isto kao ' + d.duplikat.map(function (y) { return y.istaMapa ? 'u ovoj mapi (' + esc(y.naziv) + ')' : esc(y.datum || y.mapa) + ' – ' + esc(y.naziv); }).join('; ') + '</span>' : '') +
+      (d.duplikat ? ' <span title="Ista datoteka postoji i drugdje">ⓘ</span><br><span class="small" style="color:var(--warn)">isto kao ' + d.duplikat.map(function (y) { return y.istaMapa ? 'u ovoj mapi (' + esc(y.naziv) + ')' : esc(y.datum || y.mapa) + ' – ' + esc(y.naziv); }).join('; ') + '</span>' : '') +
       (d.velicina ? '<br><span class="muted small">' + mb(d.velicina) + '</span>' : '') + '</span>' +
       '<button class="x" aria-label="Obriši" data-obrisi="' + d.id + '" data-ime="' + esc(d.naziv) + '">' + I.x + '</button></li>';
   }).join('');
