@@ -132,7 +132,7 @@ const KAL = (() => {
       <div class="akcije">
         <button class="btn" id="bSpremi">${oz.length ? `Spremi + ${oz.length} kopij${oz.length === 1 ? 'a' : 'e'}` : 'Spremi'}</button>
         <button class="btn sec" id="bNovi">Novi unos</button>
-        ${trenutni() ? '<button class="btn sec" id="bPL">Potpisna lista</button><button class="btn del" id="bObrisi">Obriši</button>' : ''}
+        ${trenutni() ? '<button class="btn sec" id="bPL">Potpisna lista PDF</button><button class="btn sec" id="bPLw">Potpisna lista Word</button><button class="btn del" id="bObrisi">Obriši</button>' : ''}
       </div>
       ${trenutni() ? `<p class="muted mali">ID ${U.esc(e.id)}${e.izvor ? ' · ' + U.esc(e.izvor) : ''}</p>` : ''}
       <hr><div class="legenda"><div class="lbl">Legenda</div>${legenda()}</div>`;
@@ -222,6 +222,7 @@ const KAL = (() => {
     g('bNovi').onclick = () => { st.odabran = null; st.nacrt = null; st.urednicki = null; st.oznaceni.clear(); render(); };
     g('bObrisi') && (g('bObrisi').onclick = obrisi);
     g('bPL') && (g('bPL').onclick = async () => { const e = trenutni(); otvoriIspis(await potpisneHtml([e]), 'Potpisna_lista_' + e.datum, false); });
+    g('bPLw') && (g('bPLw').onclick = async () => { const e = trenutni(); potpisneWord([e], 'Potpisna_lista_' + e.datum); });
   }
   function zadrziNacrt() {
     const f = document.getElementById('fSifra'); if (!f) return;
@@ -382,36 +383,76 @@ const KAL = (() => {
       const svi = mjZapisi(st.datum).filter(e => e.status !== 'Otkazano' && vidljiv(e));
       const t = trenutni();
       KS.modal(`<h3>Potpisne liste iz kalendara – ${mjNaslov(st.datum)}</h3>
-        <p class="muted">Potpisna lista Zlatni puls (Rbr, ime i prezime, datum rođenja, OIB, potpis) s upisanim nazivom aktivnosti, datumom, vremenom, lokacijom i voditeljem. ${st.filtar || st.lokFiltar ? '<b>Primijenjen je filtar iz kalendara.</b>' : ''}</p>
+        <p class="muted">Potpisna lista Zlatni puls (Rbr, ime i prezime, datum rođenja, potpis; potpisuje koordinatorica) s upisanim nazivom aktivnosti, datumom, vremenom, lokacijom i voditeljem. ${st.filtar || st.lokFiltar ? '<b>Primijenjen je filtar iz kalendara.</b>' : ''}</p>
         <label>Raspon<select id="plRaspon">
           <option value="mj">Cijeli mjesec (${svi.length})</option>
           ${t ? `<option value="jedan" selected>Samo odabrana: ${U.esc(t.naziv)} ${U.hr(t.datum)}</option>` : ''}
           ${[...new Set(svi.map(e => e.datum))].map(x => `<option value="d:${x}">${U.hr(x)} (${svi.filter(e => e.datum === x).length})</option>`).join('')}
         </select></label>
-        <div class="akcije"><button class="btn" id="plPdf">PDF (za ispis)</button></div>`);
+        <div class="akcije"><button class="btn" id="plPdf">PDF (za ispis)</button><button class="btn sec" id="plDoc">Word (.doc)</button></div>`);
       const odabrani = () => { const r = document.getElementById('plRaspon').value; return r === 'mj' ? svi : r === 'jedan' ? [t] : svi.filter(e => e.datum === r.slice(2)); };
       document.getElementById('plPdf').onclick = async () => otvoriIspis(await potpisneHtml(odabrani()), 'Potpisne_liste_' + imeMj(), false);
+      document.getElementById('plDoc').onclick = async () => potpisneWord(odabrani(), 'Potpisne_liste_' + imeMj());
     }
   };
 
-  async function potpisneHtml(lista) {
-    const logo = await U.slikaUrl('logo.jpg'), traka = await U.slikaUrl('traka.png');
-    return lista.map(e => {
-      const a = ZZ.akt(e.sifra); const n = +e.redaka || a.redaka || 15;
-      const red = (l, v) => `<tr><td style="font-weight:bold;width:26%;padding:4px 0">${l}</td><td style="border-bottom:1px solid #000">${U.esc(v)}</td></tr>`;
-      return `<div class="str" style="position:relative;min-height:270mm;padding:4mm 8mm;font-family:Calibri,Arial;font-size:11pt">
-        <div style="display:flex;justify-content:space-between;align-items:center"><img src="${logo}" style="height:58px"><div style="text-align:right;font-size:9pt;color:#0f2f6b">UDRUGA SINDIKATA UMIROVLJENIKA HRVATSKE DUGO SELO<br>Projekt „Zlatni puls” · SF.3.4.08.06.0086</div></div>
-        <div style="text-align:center;font-weight:bold;font-size:15pt;margin:16px 0 12px">POTPISNA LISTA</div>
-        <table style="width:100%;margin-bottom:12px;border-collapse:collapse">${red('Naziv aktivnosti:', (a.s === 'OST' ? '' : a.s + ' ') + (e.naziv || a.naziv))}${red('Datum:', U.hr2(e.datum))}${red('Vrijeme:', 'od ' + (e.od || '____') + ' do ' + (e.do || '____'))}${red('Lokacija:', e.lokacija || '')}${red('Voditelj aktivnosti:', e.voditelj || '')}</table>
-        <table style="width:100%;border-collapse:collapse;font-size:10pt">
-          <tr>${['Rbr', 'Ime i prezime', 'Datum rođenja', 'OIB', 'Potpis sudionika'].map((h, i) => `<th style="border:1px solid #000;padding:3px;background:#DCE3F3;width:${[6, 34, 16, 20, 24][i]}%">${h}</th>`).join('')}</tr>
-          ${Array.from({ length: n }, (_, i) => `<tr><td style="border:1px solid #000;padding:3px;text-align:center;height:26px">${i + 1}.</td><td style="border:1px solid #000"></td><td style="border:1px solid #000"></td><td style="border:1px solid #000"></td><td style="border:1px solid #000"></td></tr>`).join('')}
-        </table>
-        <table style="width:100%;margin-top:18px"><tr><td style="width:50%">Koordinator projekta: ______________________</td><td>Voditelj projekta: ______________________</td></tr></table>
-        <div style="position:absolute;bottom:4mm;left:8mm;right:8mm;text-align:center"><img src="${traka}" style="width:92%"><div style="font-size:7pt;margin-top:4px">${U.esc(ZZ.DISCLAIMER)}</div></div>
-      </div>`;
-    }).join('');
+  /* Adresa prostora (za potpisnu listu: „Lokacija, adresa”) */
+  const ADRESE = [
+    [/sportsk|kažotića 2|kazotica 2/i, 'Ul. biskupa A. Kažotića 2, Dugo Selo'],
+    [/crne mambe|dom branitelja|kažotića 4|kazotica 4/i, 'Ul. biskupa A. Kažotića 4, Dugo Selo'],
+    [/gradsk[a-z]* udrug|guu|zorića 23|zorica 23/i, 'Josipa Zorića 23 A, Dugo Selo'],
+    [/crven|gdck|gromovi/i, 'Ulica 2. gardijske brigade „Gromovi” 3, Dugo Selo'],
+    [/štakorov|stakorov/i, 'Zagrebačka ulica 33, Štakorovec'],
+    [/umirovljenika brckovljani|uu brckovljani|prikraj/i, 'Prikraj, Stjepana Radića 23, Brckovljani'],
+    [/črnec|crnec/i, 'Posavska ulica 2, Črnec'],
+    [/dom rugvica|društveni dom rugvica|tuđmana|tudmana/i, 'Trg dr. Franje Tuđmana 1, Rugvica'],
+    [/suh|usuh|zorića 17|zorica 17/i, 'Josipa Zorića 17, Dugo Selo']
+  ];
+  function lokacijaAdresa(lok) {
+    lok = String(lok || '').trim();
+    if (!lok) return '';
+    if (/\d/.test(lok) && /,/.test(lok)) return lok;            // adresa je već upisana
+    const a = ADRESE.find(x => x[0].test(lok));
+    return a ? lok + ', ' + a[1] : lok;
+  }
+  let trakaV2 = null;
+  async function traka() {
+    if (trakaV2 === null) { try { const r = await fetch('traka-v2.png', { method: 'HEAD' }); trakaV2 = r.ok && /image/.test(r.headers.get('content-type') || ''); } catch (e) { trakaV2 = false; } }
+    return trakaV2 ? 'traka-v2.png' : 'traka.png';
   }
 
-  return { init, render, st, zapisi, istina, bojaZapisa, otvoriIspis, mjZapisi };
+  /* Potpisna lista: Rbr, Ime i prezime, Datum rođenja, Potpis; lokacija s adresom; potpisuje samo koordinatorica. */
+  async function potpisneHtml(lista, zaWord) {
+    const tr = await traka();
+    const logo = zaWord ? 'logo.jpg' : await U.slikaUrl('logo.jpg'), trakaSrc = zaWord ? tr : await U.slikaUrl(tr);
+    const tekst = tr === 'traka.png' ? `<div style="font-size:7pt;margin-top:4px;text-align:center">${U.esc(ZZ.DISCLAIMER)}</div>` : '';
+    return lista.map((e, ix) => {
+      const a = ZZ.akt(e.sifra); const n = +e.redaka || a.redaka || 15;
+      const red = (l, v) => `<tr><td style="font-weight:bold;width:26%;padding:4px 0;font-family:Calibri,Arial;font-size:11pt">${l}</td><td style="border-bottom:1px solid #000;font-family:Calibri,Arial;font-size:11pt">${U.esc(v)}</td></tr>`;
+      const glava = `<table style="width:100%;border-collapse:collapse"><tr><td><img src="${logo}" style="height:58px" height="58"></td><td style="text-align:right;font-size:9pt;color:#0f2f6b;font-family:Calibri,Arial">UDRUGA SINDIKATA UMIROVLJENIKA HRVATSKE DUGO SELO<br>Projekt „Zlatni puls” · SF.3.4.08.06.0086</td></tr></table>
+        <p style="text-align:center;font-weight:bold;font-size:15pt;margin:16px 0 12px;font-family:Calibri,Arial">POTPISNA LISTA</p>
+        <table style="width:100%;margin-bottom:12px;border-collapse:collapse">${red('Naziv aktivnosti:', (a.s === 'OST' ? '' : a.s + ' ') + (e.naziv || a.naziv))}${red('Datum:', U.hr2(e.datum))}${red('Vrijeme:', 'od ' + (e.od || '____') + ' do ' + (e.do || '____'))}${red('Lokacija:', lokacijaAdresa(e.lokacija))}${red('Voditelj aktivnosti:', e.voditelj || '')}</table>`;
+      const tab = `<table style="width:100%;border-collapse:collapse;font-size:10.5pt;font-family:Calibri,Arial">
+          <tr>${['Rbr', 'Ime i prezime', 'Datum rođenja', 'Potpis'].map((h, i) => `<th style="border:1px solid #000;padding:4px;background:#DCE3F3;width:${[7, 43, 20, 30][i]}%">${h}</th>`).join('')}</tr>
+          ${Array.from({ length: n }, (_, i) => `<tr><td style="border:1px solid #000;padding:3px;text-align:center;height:26px">${i + 1}.</td><td style="border:1px solid #000"></td><td style="border:1px solid #000"></td><td style="border:1px solid #000"></td></tr>`).join('')}
+        </table>
+        <table style="width:100%;margin-top:22px"><tr><td style="width:45%"></td><td style="font-family:Calibri,Arial;font-size:11pt">Koordinatorica: Kristina Kordina<br><br>_______________________________</td></tr></table>`;
+      const noga = `<div style="text-align:center;margin-top:${zaWord ? 18 : 0}px"><img src="${trakaSrc}" style="width:92%" width="620">${tekst}</div>`;
+      if (zaWord) return (ix ? '<br clear="all" style="page-break-before:always">' : '') + glava + tab + noga;
+      return `<div class="str" style="position:relative;min-height:270mm;padding:4mm 8mm;font-family:Calibri,Arial;font-size:11pt">${glava}${tab}
+        <div style="position:absolute;bottom:4mm;left:8mm;right:8mm">${noga}</div></div>`;
+    }).join('');
+  }
+  async function potpisneWord(lista, naziv) {
+    const tr = await traka();
+    const body = await potpisneHtml(lista, true);
+    const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>Potpisne liste</title>
+      <!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View></w:WordDocument></xml><![endif]-->
+      <style>@page WordSection1{size:595.3pt 841.9pt;margin:28pt 34pt 28pt 34pt} div.WordSection1{page:WordSection1} td,th,p{font-family:Calibri}</style></head>
+      <body><div class="WordSection1">${body}</div></body></html>`;
+    const slike = { 'logo.jpg': 'logo.jpg' }; slike[tr] = tr;
+    U.preuzmi(await DOC.wordMhtml(html, slike), naziv + '.doc');
+  }
+
+  return { init, render, st, zapisi, istina, bojaZapisa, otvoriIspis, mjZapisi, potpisneHtml, potpisneWord };
 })();
