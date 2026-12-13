@@ -410,8 +410,8 @@ const KAL = (() => {
 
   /* Adresa prostora (za potpisnu listu: „Lokacija, adresa”) */
   const ADRESE = [
-    [/sportsk|kažotića 2|kazotica 2/i, 'Ul. biskupa A. Kažotića 2, Dugo Selo'],
-    [/crne mambe|dom branitelja|kažotića 4|kazotica 4/i, 'Ul. biskupa A. Kažotića 4, Dugo Selo'],
+    [/sportsk/i, 'Ul. biskupa Antuna Kažotića 2, Dugo Selo'],
+    [/crne mambe|dom (hrvatskih )?branitelja|kažotića 4|kazotica 4/i, 'Ul. biskupa Antuna Kažotića 2, Dugo Selo'],
     [/gradsk[a-z]* udrug|guu|zorića 23|zorica 23/i, 'Josipa Zorića 23 A, Dugo Selo'],
     [/crven|gdck|gromovi/i, 'Ulica 2. gardijske brigade „Gromovi” 3, Dugo Selo'],
     [/štakorov|stakorov/i, 'Zagrebačka ulica 33, Štakorovec'],
@@ -424,6 +424,7 @@ const KAL = (() => {
     lok = String(lok || '').trim();
     if (!lok) return '';
     if (/\d/.test(lok) && /,/.test(lok)) return lok;            // adresa je već upisana
+    if (/crne mambe/i.test(lok)) lok = 'Dom hrvatskih branitelja';
     const a = ADRESE.find(x => x[0].test(lok));
     return a ? lok + ', ' + a[1] : lok;
   }

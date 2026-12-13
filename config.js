@@ -31,7 +31,7 @@ const ZZ = {
   LOKACIJE: [
     { k: 'SUH',  lok: 'Dugo Selo',   naziv: 'Prostor Udruge SUH Dugo Selo' },
     { k: 'GUU',  lok: 'Dugo Selo',   naziv: 'Gradska udruga umirovljenika' },
-    { k: 'CM',   lok: 'Dugo Selo',   naziv: 'Udruga Crne mambe' },
+    { k: 'CM',   lok: 'Dugo Selo',   naziv: 'Dom hrvatskih branitelja' },
     { k: 'GDCK', lok: 'Dugo Selo',   naziv: 'GDCK Dugo Selo' },
     { k: 'SP',   lok: 'Dugo Selo',   naziv: 'Sportska soba, Kažotića 2' },
     { k: 'STAK', lok: 'Brckovljani', naziv: 'Društveni dom Štakorovec' },
