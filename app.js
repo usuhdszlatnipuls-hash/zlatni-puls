@@ -3,7 +3,7 @@
    Provedba aktivnosti · Komunikacija i vidljivost · Prijave na aktivnosti
    Sve se sprema na mobitel i šalje na Drive kad ima interneta.
    ═══════════════════════════════════════════════════════════════════════ */
-var VERZIJA_APP = '2026-12-12';
+var VERZIJA_APP = '2026-12-12b';
 var DANI = ['nedjelja', 'ponedjeljak', 'utorak', 'srijeda', 'četvrtak', 'petak', 'subota'];
 var MJ = ['siječanj', 'veljača', 'ožujak', 'travanj', 'svibanj', 'lipanj', 'srpanj', 'kolovoz', 'rujan', 'listopad', 'studeni', 'prosinac'];
 var MJ_GEN = ['siječnja', 'veljače', 'ožujka', 'travnja', 'svibnja', 'lipnja', 'srpnja', 'kolovoza', 'rujna', 'listopada', 'studenoga', 'prosinca'];
@@ -1367,6 +1367,7 @@ function pocetnaPrijave() {
   $('#app').innerHTML = '<h2>Prijave na aktivnosti</h2>' +
     '<div class="btnrow one"><button class="btn gold" id="pNovaOsoba">' + I.plus + 'Prijava osobe na aktivnosti</button></div>' +
     '<div class="btnrow one"><button class="btn primary" id="pIzListe">' + I.lista + 'Mjesečna prijava iz potpisne liste</button></div>' +
+    '<div class="btnrow one"><button class="btn ghost" id="pOsobna">' + I.foto + 'Nova osobna → O1, O2 i suglasnost</button></div>' +
     '<div class="mjesec"><button class="iconbtn" id="pmPrev">' + I.lijevo + '</button><b>' + esc(nazivMj(ym)) + '</b><button class="iconbtn" id="pmNext">' + I.desno + '</button></div>' +
     '<div id="pCekaju"></div>' +
     '<div class="card"><h3>Mjesečne prijavnice za potpis</h3><p class="muted small">Jedan PDF: za svaku osobu prijavnica sa svim aktivnostima u mjesecu (bez potpisa) – ispišite i dajte na potpis.</p>' +
@@ -1376,6 +1377,7 @@ function pocetnaPrijave() {
     '<div id="pTermini"><div class="spinner"></div></div>';
   $('#pNovaOsoba').onclick = prijavaOsobe;
   $('#pIzListe').onclick = function () { mjesecnaIzListe(); };
+  $('#pOsobna').onclick = novaOsobna;
   $('#pmPrev').onclick = function () { S.prijaveMjesec = pomakniMj(ym, -1); pocetnaPrijave(); };
   $('#pmNext').onclick = function () { S.prijaveMjesec = pomakniMj(ym, 1); pocetnaPrijave(); };
   $('#pIspis').onclick = function () {
@@ -1750,6 +1752,60 @@ function mjesecnaIzListe(kljuc) {
 }
 
 /** Prijava jedne osobe na više aktivnosti (kao u aplikaciji „Prijave na aktivnosti”) – bez potpisa, s odabranim datumom prijave. */
+/* ─── NOVA OSOBNA: slika osobne → podaci (OCR na poslužitelju) → korisnik u bazi → O1, O2, suglasnost ─── */
+function novaOsobna() {
+  S.naPromjenuReda = null;
+  var P = { slike: [] };
+  $('#app').innerHTML = '<div class="naslovTaba"><button class="iconbtn" id="natrag">' + I.lijevo + '</button><h2>Nova osobna</h2></div>' +
+    '<p class="muted small">Fotografirajte ili učitajte <b>obje strane</b> osobne iskaznice. Podaci (ime, prezime, datum rođenja, spol, OIB, adresa) čitaju se sami. ' +
+    'Ulazni obrazac O1, izlazni O2 i suglasnost izrađuju se s datumom ulaska = prvi termin na potpisnoj listi na kojoj je osoba. Ako lista još nije skenirana, obrasci se izrade sami čim bude (provjera svaki ponedjeljak). ' +
+    'Osoba je neaktivna, posebne kategorije NE, razina obrazovanja ostaje prazna.</p>' +
+    '<div class="btnrow"><button class="btn primary" id="noK">' + I.foto + 'Fotografiraj</button><button class="btn ghost" id="noU">' + I.galerija + 'Učitaj</button></div>' +
+    '<div class="chips" id="noL" style="margin:10px 0"></div>' +
+    '<div class="btnrow one"><button class="btn gold" id="noPos" disabled>Pošalji i izradi obrasce</button></div>' +
+    '<div id="noRez"></div><div id="noCek" style="margin-top:18px"></div>';
+  $('#natrag').onclick = pocetnaPrijave;
+  var crtaj = function () {
+    $('#noL').innerHTML = P.slike.map(function (o, i) { return '<span class="chip ok">Strana ' + (i + 1) + (o.ext === 'pdf' ? ' (PDF)' : '') + ' <b data-x="' + i + '" style="cursor:pointer">×</b></span>'; }).join('');
+    $$('#noL [data-x]').forEach(function (b) { b.onclick = function () { P.slike.splice(+b.getAttribute('data-x'), 1); crtaj(); }; });
+    $('#noPos').disabled = !P.slike.length;
+  };
+  var dodaj = function (files) {
+    files.forEach(function (f) {
+      var pdf = /pdf/i.test(f.type) || /\.pdf$/i.test(f.name || '');
+      (pdf ? Promise.resolve({ blob: f, mime: 'application/pdf', ext: 'pdf' }) : smanjiFoto(f)).then(function (r) {
+        if (P.slike.length >= 4) { toast('Najviše 4 slike.'); return; }
+        P.slike.push(r); crtaj();
+      }).catch(function () { toast('Datoteka se ne može pročitati: ' + (f.name || '')); });
+    });
+  };
+  $('#noK').onclick = function () { odaberi('image/*', true, false, dodaj); };
+  $('#noU').onclick = function () { odaberi('image/*,application/pdf', false, true, dodaj); };
+  var cekaju = function () {
+    ZP.api('osobneCekaju').then(function (l) {
+      if (!$('#noCek')) return;
+      $('#noCek').innerHTML = l.length ? '<div class="card"><h3>Osobne koje čekaju (' + l.length + ')</h3><ul class="popis">' + l.map(function (x) {
+        return '<li><span class="ime"><b>' + esc((x.prezime || '') + ' ' + (x.ime || '')) + '</b> ' + esc(x.id || '') + '<br><span class="muted small">' + esc(x.status) + (x.napomena ? ' · ' + esc(x.napomena) : '') + ' · ' + esc(x.vrijeme) + '</span></span></li>';
+      }).join('') + '</ul></div>' : '';
+    }).catch(function () {});
+  };
+  cekaju();
+  $('#noPos').onclick = function () {
+    if (!naMrezi()) { toast('Za čitanje osobne potreban je internet.'); return; }
+    var b = $('#noPos'); b.disabled = true; b.textContent = 'Čitam osobnu…';
+    Promise.all(P.slike.map(function (o) { return ZP.b64(o.blob).then(function (x) { return { b64: x, mime: o.mime, ext: o.ext }; }); })).then(function (sl) {
+      return ZP.api('osobnaNova', { slike: sl, cid: 'on' + Date.now() });
+    }).then(function (r) {
+      var red = function (l, v) { return v ? '<tr><td class="muted small" style="padding-right:10px">' + l + '</td><td><b>' + esc(v) + '</b></td></tr>' : ''; };
+      $('#noRez').innerHTML = '<div class="obavijest ' + (r.status === 'gotovo' ? 'ok' : '') + '">' + esc(r.poruka) + '</div>' +
+        (r.ime || r.prezime ? '<div class="card"><table>' + red('Osoba', (r.prezime || '') + ' ' + (r.ime || '')) + red('ID', r.id) + red('OIB', r.oib) + red('Datum rođenja', r.dr ? r.dr.split('-').reverse().join('.') + '.' : '') +
+          red('Adresa', [r.adresa, r.naselje].filter(String).join(', ')) + red('Datum ulaska', r.datumUlaska ? r.datumUlaska.split('-').reverse().join('.') + '.' : 'čeka potpisnu listu') + '</table>' +
+          (r.obrasci && r.obrasci.url ? '<p><a href="' + esc(r.obrasci.url) + '" target="_blank" rel="noopener"><b>Otvori mapu osobe (' + esc(r.obrasci.mapa) + ')</b></a></p>' : '') +
+          (r.napomene && r.napomene.length ? '<p class="status-err small">Provjeriti: ' + esc(r.napomene.join('; ')) + '</p>' : '') + '</div>' : '');
+      P.slike = []; crtaj(); cekaju();
+    }).catch(greska).then(function () { b.disabled = !P.slike.length; b.textContent = 'Pošalji i izradi obrasce'; });
+  };
+}
 function prijavaOsobe() {
   S.naPromjenuReda = null; S.osvjezi = null; S.prijaveTermin = { kljuc: '_osoba' };
   var sad = new Date();
